@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+(()=>{
+const ADMIN=false, real=window.fetch.bind(window);
+let creds=null, key=sessionStorage.getItem('wgss_staff_key')||'', asked=false;
+const school=u=>typeof DEFAULT_GMAIL_SYNC_URL==='string'&&[DEFAULT_GMAIL_SYNC_URL,localStorage.getItem('wgss_trusted_url')||''].some(x=>x&&String(u).split('?')[0]===x.split('?')[0]);
+const student=()=>{const u=document.getElementById('loginUser')?.value.trim(),p=document.getElementById('loginPass')?.value.trim();if(u&&p)creds={u,p};return window.wgssCreds||creds};
+const send=(url,body)=>real(url,{signal:AbortSignal.timeout?.(30000),method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+window.fetch=async(url,o={})=>{
+ if(!school(url))return real(url,o);
+ const body=o.body?JSON.parse(o.body):{action:new URL(url).searchParams.get('action')||'ping'};
+ const go=()=>send(String(url).split('?')[0],Object.assign(body,ADMIN?{key}:{auth:student()}));
+ let r=await go();
+ if(ADMIN){const j=await r.clone().json();
+  if((j.partial||j.error==='auth')&&!asked){asked=true;key=prompt('Staff cloud key')||'';sessionStorage.setItem('wgss_staff_key',key);r=await go()}
+  const k=await r.clone().json();
+  if(k.partial||k.error==='auth'){sessionStorage.removeItem('wgss_staff_key');return new Response('{"ok":false,"error":"auth"}')}}
+ else if(body.action==='load'){const j=await r.clone().json();if(j.payload&&j.payload.students)localStorage.setItem('wgss_partial','1')}
+ return r;
+};
+window.wgssGuard={send,student};
+})();</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<meta charset="UTF-8">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b2a7a">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<title>WGSS Online Exam</title>
+<style>
+
+.school-bg-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-color: #0f172a;
+    background-image: linear-gradient(rgba(15, 23, 42, 0.28), rgba(15, 23, 42, 0.35)), url('Wolkite School_ A Brighter Future.webp');
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: cover;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+body.login-bg .school-bg-layer {
+    opacity: 1;
+}
+body > header,
+body > .login-panel,
+body > .container,
+body > .layout,
+body > .modal-overlay {
+    position: relative;
+    z-index: 1;
+}
+body > header {
+    z-index: 30;
+}
+body > .modal-overlay {
+    z-index: 1200;
+}
+@media (orientation: portrait) and (max-width: 900px) {
+    .school-bg-layer {
+        background-size: cover;
+        background-position: center center;
+    }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+    .school-bg-layer {
+        background-size: cover;
+        background-position: center center;
+    }
+}
+
+header img.school-logo-jpeg {
+    height: 68px;
+    width: auto;
+    max-width: 96px;
+    object-fit: contain;
+    margin-right: 12px;
+    border-radius: 6px;
+    background: #fff;
+    padding: 3px;
+}
+.group-member-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #e0e7ff;
+    color: #1e3a8a;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    margin: 2px;
+}
+
+body { margin:0; font-family:Arial, sans-serif; background:#eef1f7; user-select:none; }
+header { background:#1a3d8f; color:#fff; padding:10px 20px; display:flex; align-items:center; justify-content:space-between; }
+.header-left { display:flex; align-items:center; }
+header h1 { margin:0; font-size:20px; }
+.container { max-width:920px; margin:20px auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 3px 10px rgba(0,0,0,0.15); }
+#loginSection.container { background:rgba(255,255,255,0.94); backdrop-filter:blur(6px); box-shadow:0 8px 25px rgba(0,0,0,0.3); }
+body.exam-maximized .container { max-width:100%; width:100%; margin:0; border-radius:0; min-height:calc(100dvh - 88px); box-sizing:border-box; }
+body.exam-has-flags #examSection { margin-right:160px; }
+h2 { margin-top:0; color:#1a3d8f; }
+.field { margin-bottom:10px; }
+label { display:block; font-size:13px; margin-bottom:3px; }
+input[type="text"], input[type="password"], select, textarea { width:100%; padding:7px; border-radius:4px; border:1px solid #bbb; box-sizing:border-box; font-size:13px; }
+button { background:#1a3d8f; color:#fff; border:none; padding:7px 14px; border-radius:4px; cursor:pointer; font-size:13px; margin:3px 2px; }
+button.danger { background:#b91c1c; }
+button.secondary { background:#4b5563; }
+button.success { background:#16a34a; }
+.hidden { display:none !important; }
+.question-block { margin-bottom:15px; padding:10px; border-radius:6px; border:1px solid #ddd; background:#f9fafb; }
+.question-title { font-weight:bold; margin-bottom:5px; }
+.question-img { max-width:100%; max-height:250px; display:block; margin:10px 0; border-radius:4px; border:1px solid #ccc; }
+.option-img { max-width:200px; max-height:120px; display:block; margin:4px 0 8px 20px; border-radius:4px; border:1px solid #ccc; }
+.options { margin-left:15px; }
+.options label { display:block; margin-bottom:5px; }
+#timerBox { float:right; font-weight:bold; color:#b91c1c; font-size:18px; }
+#loginError, #examMsg { font-size:13px; color:red; margin-top:5px; }
+#flagPanel { position:fixed; right:20px; top:120px; width:124px; max-height:calc(100dvh - 150px); overflow-y:auto; background:#fff; border:1px solid #ccc; padding:10px; border-radius:8px; box-shadow:0 3px 10px rgba(0,0,0,0.15); z-index:20; }
+.flag-btn { width:30px; height:30px; margin:3px; border-radius:4px; border:1px solid #999; cursor:pointer; }
+.flagged { background:#facc15 !important; }
+.answered { background:#16a34a !important; color:#fff; }
+.unanswered { background:#e5e7eb !important; }
+#profileBox { display:flex; align-items:center; background:#f3f4f6; padding:10px; border-radius:8px; margin-bottom:15px; justify-content:space-between; }
+#profilePhoto { width:70px; height:70px; border-radius:50%; object-fit:cover; margin-right:15px; }
+#lockBanner { background:#fef2f2; color:#991b1b; border:1px solid #fecaca; padding:8px 12px; border-radius:6px; font-size:12px; margin-bottom:12px; }
+.resume-note { background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; padding:8px 12px; border-radius:6px; font-size:12px; margin-bottom:12px; }
+html, body { width:100%; max-width:100%; overflow-x:hidden; }
+@media (max-width: 768px) {
+    header { padding:10px 12px; flex-wrap:wrap; gap:6px; }
+    header img.school-logo-jpeg { height:52px; max-width:74px; margin-right:8px; }
+    header h1 { font-size:16px; }
+    .container { width:95%; margin:12px auto; padding:14px; box-sizing:border-box; }
+    body.exam-has-flags #examSection { margin-right:0; }
+    #flagPanel { position:static !important; width:100% !important; max-height:none !important; margin-bottom:12px; box-sizing:border-box; }
+    div[style*="grid-template-columns"] { grid-template-columns:1fr !important; }
+}
+
+.exam-pill {
+    display: inline-block; padding: 3px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: bold; background: #e0e7ff; color: #1e3a8a; margin-left: 6px;
+}
+.toast-banner {
+    padding: 10px 14px; border-radius: 6px; margin: 10px 0; font-size: 13px;
+    background: #dcfce7; color: #166534; border: 1px solid #86efac;
+}
+@media print {
+    .school-bg-layer, header button, #loginSection, #worksheetHubSection, #groupExerciseSection,
+    #examSection, #flagPanel, #stuCameraBox, .toast-banner { display: none !important; }
+    body, .container { background: #fff !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+}
+
+
+/* === WGSS 2026 Futuristic & Decorated UI Layer === */
+:root {
+    --wgss-font-sans: "Inter", "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --wgss-primary: #2563eb;
+    --wgss-primary-2: #06b6d4;
+    --wgss-accent: #8b5cf6;
+    --wgss-surface: rgba(255, 255, 255, 0.88);
+    --wgss-surface-strong: rgba(255, 255, 255, 0.96);
+    --wgss-border: rgba(148, 163, 184, 0.28);
+    --wgss-glow: 0 20px 50px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+    --wgss-radius: 16px;
+}
+
+html, body {
+    font-family: var(--wgss-font-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+body {
+    background:
+        radial-gradient(900px circle at 10% -10%, rgba(37, 99, 235, 0.14), transparent 55%),
+        radial-gradient(800px circle at 95% 0%, rgba(6, 182, 212, 0.14), transparent 50%),
+        linear-gradient(180deg, #eef2ff 0%, #f8fafc 48%, #eef2f7 100%) !important;
+}
+
+body.login-bg .school-bg-layer {
+    opacity: 1 !important;
+    filter: saturate(1.12) contrast(1.04);
+}
+.school-bg-layer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(139, 92, 246, 0.22), transparent 45%),
+        linear-gradient(180deg, rgba(2, 6, 23, 0.35) 0%, rgba(15, 23, 42, 0.55) 100%);
+}
+
+header {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(26, 61, 143, 0.92) 55%, rgba(14, 116, 144, 0.9) 100%) !important;
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 10px 30px -10px rgba(2, 6, 23, 0.45);
+    position: sticky !important;
+    top: 0;
+    z-index: 50 !important;
+}
+
+header h1 {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #ffffff 0%, #bae6fd 55%, #ddd6fe 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+header img.school-logo-jpeg {
+    height: 64px !important;
+    border-radius: 12px !important;
+    box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.45), 0 8px 20px rgba(0, 0, 0, 0.35);
+    transition: transform 0.25s ease;
+}
+header img.school-logo-jpeg:hover {
+    transform: scale(1.04);
+}
+
+.login-panel, .container, .card-box, .modal-card {
+    background: var(--wgss-surface-strong) !important;
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid var(--wgss-border) !important;
+    border-radius: var(--wgss-radius) !important;
+    box-shadow: var(--wgss-glow) !important;
+    animation: wgssFadeUp 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#loginSection.container, .login-panel {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border: 1px solid rgba(255, 255, 255, 0.65) !important;
+}
+
+@keyframes wgssFadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+h2 {
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #0f172a 0%, #1d4ed8 60%, #0891b2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.sidebar {
+    background: linear-gradient(180deg, #0f172a 0%, #111827 60%, #1e1b4b 100%) !important;
+    border-right: 1px solid rgba(148, 163, 184, 0.16);
+}
+.nav-item {
+    border-radius: 10px;
+    margin: 2px 10px;
+    font-weight: 500;
+    transition: all 0.18s ease;
+}
+.nav-item:hover {
+    background: rgba(59, 130, 246, 0.18) !important;
+    transform: translateX(3px);
+}
+.nav-item.active {
+    background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%) !important;
+    color: #fff !important;
+    box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.65);
+}
+
+input[type="text"], input[type="password"], input[type="number"],
+input[type="datetime-local"], select, textarea {
+    border-radius: 10px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    padding: 9px 11px !important;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+input:focus, select:focus, textarea:focus {
+    outline: none !important;
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16) !important;
+}
+
+button {
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+    box-shadow: 0 6px 16px -6px rgba(29, 78, 216, 0.55);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+}
+button:active:not(:disabled) {
+    transform: translateY(0);
+}
+button.success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    box-shadow: 0 6px 16px -6px rgba(5, 150, 105, 0.55);
+}
+button.danger {
+    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%) !important;
+    box-shadow: 0 6px 16px -6px rgba(185, 28, 28, 0.55);
+}
+button.secondary {
+    background: linear-gradient(135deg, #475569 0%, #334155 100%) !important;
+    box-shadow: 0 6px 16px -6px rgba(51, 65, 85, 0.45);
+}
+button.telegram {
+    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
+}
+
+table {
+    border-radius: 12px !important;
+    overflow: hidden;
+    border: 1px solid #e2e8f0 !important;
+}
+th {
+    background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%) !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    font-size: 11px !important;
+    letter-spacing: 0.04em;
+}
+tbody tr:nth-child(even) {
+    background: #f8fafc;
+}
+tbody tr:hover {
+    background: #eff6ff !important;
+}
+
+.grade-group-box, .question-block, .import-box {
+    border-radius: 14px !important;
+    border: 1px solid rgba(148, 163, 184, 0.3) !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+    box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.08);
+}
+
+.badge {
+    border-radius: 999px !important;
+    padding: 3px 9px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em;
+}
+
+.wgss-theme-toggle {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    color: #fff !important;
+    box-shadow: none !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+}
+
+body.wgss-dark {
+    background:
+        radial-gradient(900px circle at 15% -10%, rgba(56, 189, 248, 0.18), transparent 55%),
+        radial-gradient(800px circle at 90% 0%, rgba(139, 92, 246, 0.18), transparent 50%),
+        #070b14 !important;
+    color: #e2e8f0 !important;
+}
+body.wgss-dark .card-box,
+body.wgss-dark .container,
+body.wgss-dark .login-panel,
+body.wgss-dark .modal-card,
+body.wgss-dark #flagPanel {
+    background: rgba(15, 23, 42, 0.88) !important;
+    color: #e2e8f0 !important;
+    border-color: rgba(148, 163, 184, 0.22) !important;
+}
+body.wgss-dark h2, body.wgss-dark h3, body.wgss-dark h4 {
+    color: #f8fafc !important;
+    -webkit-text-fill-color: #f8fafc !important;
+}
+body.wgss-dark .grade-group-box,
+body.wgss-dark .question-block,
+body.wgss-dark .import-box {
+    background: rgba(30, 41, 59, 0.72) !important;
+    color: #e2e8f0 !important;
+}
+body.wgss-dark table {
+    background: #0f172a !important;
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+}
+body.wgss-dark th {
+    background: #1e293b !important;
+    color: #f1f5f9 !important;
+}
+body.wgss-dark td {
+    border-color: #334155 !important;
+}
+body.wgss-dark tbody tr:nth-child(even) {
+    background: rgba(30, 41, 59, 0.45);
+}
+body.wgss-dark input, body.wgss-dark select, body.wgss-dark textarea {
+    background: rgba(15, 23, 42, 0.9) !important;
+    color: #f8fafc !important;
+    border-color: #475569 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<style id="wgss-future-upgrade-v6">
+  .wgss-v6-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(245,158,11,0.18); color:#fde68a; border:1px solid rgba(245,158,11,0.45); }
+  .wgss-v6-banner { margin:10px 0; padding:10px 14px; border-radius:12px; background:linear-gradient(135deg,rgba(26,61,143,0.92),rgba(15,23,42,0.92)); color:#fff; border:1px solid rgba(245,158,11,0.35); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:12px; }
+  @media print { .wgss-v6-pill, .wgss-v6-banner { display:none !important; } }
+</style>
+
+
+
+
+
+<style id="wgss-exam-layout-fix-v8">
+  /* Clean non-overlapping layout for examSection + flagPanel */
+  body.exam-has-flags #examSection {
+    max-width: 1140px !important;
+    margin-right: auto !important;
+    margin-left: auto !important;
+    position: relative;
+  }
+
+  #examSection > div[style*="overflow:hidden"] {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    overflow: visible !important;
+    margin-bottom: 10px !important;
+  }
+
+  #examHeading {
+    float: none !important;
+    margin: 0 !important;
+    flex: 1 1 auto;
+  }
+
+  #timerBox {
+    float: none !important;
+    position: relative !important;
+    z-index: 40 !important;
+    background: #fef2f2 !important;
+    border: 1px solid #fecaca !important;
+    padding: 6px 12px !important;
+    border-radius: 10px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Desktop 2-column split inside #examSection when flags are visible */
+  body.exam-has-flags #examSection {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 210px !important;
+    grid-template-areas:
+      "banner banner"
+      "resume resume"
+      "header header"
+      "profile profile"
+      "form flags" !important;
+    column-gap: 18px !important;
+    row-gap: 10px !important;
+    align-items: start !important;
+  }
+
+  body.exam-has-flags #lockBanner { grid-area: banner; margin-bottom: 0 !important; }
+  body.exam-has-flags #resumeBanner { grid-area: resume; margin-bottom: 0 !important; }
+  body.exam-has-flags #examSection > div[style*="overflow:hidden"] { grid-area: header; }
+  body.exam-has-flags #profileBox { grid-area: profile; margin-bottom: 0 !important; }
+  body.exam-has-flags #examForm { grid-area: form; min-width: 0 !important; }
+
+  body.exam-has-flags #flagPanel {
+    grid-area: flags !important;
+    position: sticky !important;
+    top: 86px !important;
+    right: auto !important;
+    width: 100% !important;
+    max-height: calc(100dvh - 110px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    z-index: 20 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  #flagButtons {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+
+  .flag-btn {
+    width: 100% !important;
+    height: 30px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+  }
+
+  .exam-nav-row {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 12px !important;
+    margin-top: 14px !important;
+    position: relative !important;
+    z-index: 25 !important;
+  }
+
+  #examForm button[type="submit"] {
+    position: relative !important;
+    z-index: 25 !important;
+    min-width: 180px;
+  }
+
+  /* Mobile & landscape phone: stack flag panel neatly above the form */
+  @media (max-width: 900px), (orientation: landscape) and (max-height: 540px) {
+    body.exam-has-flags #examSection {
+      display: block !important;
+      width: 95% !important;
+      margin: 12px auto !important;
+    }
+    body.exam-has-flags #flagPanel {
+      position: static !important;
+      width: 100% !important;
+      max-height: 160px !important;
+      overflow-y: auto !important;
+      margin-bottom: 12px !important;
+    }
+    #flagButtons {
+      grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)) !important;
+    }
+  }
+</style>
+
+<style id="wgss-header-look">
+header{background:linear-gradient(90deg,rgba(10,35,110,.95),rgba(12,70,150,.72),rgba(10,35,110,.95)),url("Wolkite School_ A Brighter Future.webp") center 68%/cover,#1a3d8f!important;border-bottom:4px solid #f4c430!important;min-height:92px}
+header .school-logo-jpeg{width:72px!important;height:72px!important;object-fit:cover;transform:none;background:#fff;border-radius:50%;border:3px solid #f4c430;flex:none}
+header .header-left h1{line-height:1.25}
+header .header-left h1::after{content:"ወልቂጤ 2ኛ ደረጃ ትምህርት ቤት\A Wolkite Secondary School";white-space:pre-line;display:block;font-size:13px;font-weight:600;color:#ffe58a;-webkit-text-fill-color:#ffe58a}
+@media(max-width:600px){header{min-height:0}header .school-logo-jpeg{width:52px!important;height:52px!important}header .header-left h1{font-size:17px!important}header .header-left h1::after{font-size:11px}}
+</style>
+</head>
+<body class="login-bg">
+<div class="school-bg-layer" aria-hidden="true"></div>
+<header>
+    <div class="header-left">
+        <img class="school-logo-jpeg" src="wolkite.jpeg" alt="Wolkite Secondary School Logo" onerror="this.style.display='none'">
+        <h1>Wolkite Online Exam</h1>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span id="studentClock" style="font-size:12px;"></span>
+        <button type="button" id="fullscreenToggleBtn" class="secondary hidden" onclick="toggleExamFullscreen()">Maximize Full Screen</button>
+        <button type="button" id="studentLogoutBtn" class="secondary hidden" onclick="studentLogoutSaveProgress()">Log Out</button>
+    </div>
+</header>
+
+<div id="loginSection" class="container">
+    <h2>Student Login</h2>
+    <div class="field"><label>Username</label><input type="text" id="loginUser" placeholder="e.g. wk/10A/19/2019" onkeydown="if(event.key==='Enter') studentLogin()"></div>
+    <div class="field">
+        <label>Password</label>
+        <div style="display:flex;align-items:center;">
+            <input type="password" id="loginPass" style="flex:1;" onkeydown="if(event.key==='Enter') studentLogin()">
+            <button type="button" onclick="toggleLoginPassword()" style="margin-left:5px;">👁</button>
+        </div>
+    </div>
+    <div class="field">
+        <label>Capture Profile Photo (Optional on Login)</label>
+        <button type="button" class="secondary" onclick="openStudentCamera()">Capture Image with Camera</button>
+        <div id="stuCameraBox" class="hidden" style="margin-top:6px;">
+            <video id="stuCameraVideo" autoplay playsinline style="width:100%;max-height:200px;border-radius:4px;border:1px solid #ccc;"></video>
+            <button type="button" class="success" onclick="captureStudentCameraPhoto()">Save Profile Photo</button>
+            <button type="button" class="danger" onclick="closeStudentCamera()">Cancel</button>
+            <canvas id="stuCameraCanvas" class="hidden"></canvas>
+        </div>
+        <img id="stuLoginPhotoPreview" src="" class="hidden" style="width:64px;height:64px;border-radius:50%;object-fit:cover;margin-top:6px;border:2px solid #1a3d8f;">
+    </div>
+    <div class="field hidden" id="examSelectField"><label>Available Active Exam</label><select id="availableExamSelect"></select></div>
+    <button type="button" onclick="studentLogin()">Login / Continue Exam</button>
+    <button type="button" class="secondary" onclick="openStudentWorksheetsLogin()">Practice Released Worksheets</button>
+    <button type="button" class="secondary" onclick="openStudentGroupExercisesLogin()">Group Exercises</button>
+    <button type="button" class="success" onclick="openStudentResultsLogin()">View My Results &amp; Charts</button>
+    <div id="reentryRequestBox" class="hidden" style="margin-top:10px;padding:10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;">
+        <div id="reentryStatusText" style="font-size:12px;color:#92400e;margin-bottom:6px;"></div>
+        <button type="button" onclick="requestAdminContinuePermission()">Request Continue Permission from Admin</button>
+    </div>
+    <div style="margin-top:14px;padding-top:10px;border-top:1px solid #e5e7eb;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <span id="examCloudStatus" style="color:#4b5563;">Cloud Sync: Local Only</span>
+            <div>
+                <input type="file" id="loadEncryptedPkgFile" accept=".wgss" style="display:none;" onchange="importEncryptedWgssFromFile(event)">
+                <button type="button" class="secondary" style="padding:4px 8px;font-size:11px;" onclick="document.getElementById('loadEncryptedPkgFile').click()">Load Encrypted (.wgss)</button>
+                <button type="button" class="secondary" style="padding:4px 8px;font-size:11px;" onclick="pullExamDataFromCloud(true)">Sync Exams</button>
+            </div>
+        </div>
+        <div id="encryptedPkgLoadStatus" style="color:#1a3d8f;margin-top:4px;font-size:11px;"></div>
+    </div>
+    <p id="loginError"></p>
+</div>
+
+<!-- WORKSHEETS HUB -->
+<div id="worksheetHubSection" class="container hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <div><h2 style="margin:0;">Teacher-Released Worksheets</h2><div id="wsStudentMeta" style="font-size:13px;color:#374151;"></div></div>
+        <button type="button" class="secondary" onclick="backToStudentPortal()">Back to Portal</button>
+    </div>
+    <div id="wsListView"><div id="wsCardsContainer"></div></div>
+    <div id="wsWorkspaceView" class="hidden">
+        <button type="button" class="secondary" onclick="closeWorksheetWorkspace()">← All Worksheets</button>
+        <h3 id="wsActiveTitle" style="margin:10px 0 4px 0;color:#1a3d8f;"></h3>
+        <div id="wsActiveMeta" style="font-size:12px;color:#4b5563;margin-bottom:10px;"></div>
+        <div id="wsActiveInstructions" style="background:#f3f4f6;padding:8px 12px;border-radius:6px;font-size:13px;margin-bottom:12px;"></div>
+        <div id="wsActiveAttachments" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;padding:10px;border-radius:6px;margin-bottom:12px;"></div>
+        <form id="wsAnswerForm" onsubmit="submitWorksheetAnswers(event)">
+            <div id="wsQuestionsRender"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+                <button type="button" id="wsPrevBtn" class="secondary" onclick="prevWsQuestion()">Previous</button>
+                <span id="wsProgressLabel" style="font-size:13px;font-weight:bold;"></span>
+                <button type="button" id="wsNextBtn" class="secondary" onclick="nextWsQuestion()">Next</button>
+            </div>
+            <div style="margin-top:14px;text-align:center;">
+                <button type="button" class="success" onclick="checkCurrentWsQuestion()">Check This Question &amp; Solution</button>
+                <button type="submit">Submit Entire Worksheet</button>
+            </div>
+        </form>
+        <div id="wsSingleSolutionBox" class="hidden" style="margin-top:12px;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;"></div>
+        <div id="wsSolutionsReviewBox" class="hidden" style="margin-top:14px;padding:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;"></div>
+    </div>
+</div>
+
+<!-- GROUP EXERCISES SECTION (#16) -->
+<div id="groupExerciseSection" class="container hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <div><h2 style="margin:0;">Group Exercises</h2><div id="grpStudentMeta" style="font-size:13px;color:#374151;"></div></div>
+        <button type="button" class="secondary" onclick="backToStudentPortal()">Back to Portal</button>
+    </div>
+    <div id="grpCardsContainer"></div>
+    <div id="grpWorkspace" class="hidden" style="margin-top:12px;"></div>
+    <div id="grpToastBanner" class="toast-banner hidden"></div>
+</div>
+
+<!-- STUDENT RESULTS & CHARTS -->
+<div id="studentResultsSection" class="container hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <div><h2 style="margin:0;">My Exam, Semester &amp; Subject Results</h2><div id="resStudentMeta" style="font-size:13px;color:#374151;"></div></div>
+        <div>
+            <button type="button" class="secondary" onclick="refreshStudentResultsView()">Refresh</button>
+            <button type="button" onclick="window.print()">Print / Save PDF</button>
+            <button type="button" class="secondary" onclick="closeStudentResultsSection()">Back to Login</button>
+        </div>
+    </div>
+    <div class="question-block" style="background:#f8fafc;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+            <div class="field" style="margin:0;min-width:180px;"><label>Subject</label><select id="stuResSubjectFilter" onchange="renderStudentResultsAndCharts()"><option value="ALL">All Subjects</option></select></div>
+            <div id="stuResOverallBadge" style="font-size:13px;"></div>
+        </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:15px;margin-bottom:15px;">
+        <div class="question-block" style="background:#fff;"><h4 style="margin:0 0 8px 0;color:#1a3d8f;">Subject Average (%)</h4><canvas id="stuSubjectBarChart" height="200"></canvas></div>
+        <div class="question-block" style="background:#fff;"><h4 style="margin:0 0 8px 0;color:#1a3d8f;">Score Progression (%)</h4><canvas id="stuTrendLineChart" height="200"></canvas></div>
+    </div>
+    <div class="question-block" style="background:#fff;"><h4 style="margin:0 0 8px 0;color:#1a3d8f;">End-of-Semester Summary (Out of 100)</h4><div id="stuSubject100TableWrap"></div></div>
+    <div class="question-block" style="background:#fff;"><h4 style="margin:0 0 8px 0;color:#1a3d8f;">Detailed Records</h4><div id="stuResultsTableWrap"></div></div>
+</div>
+
+<!-- EXAM SECTION -->
+<div id="examSection" class="container hidden">
+    <div id="lockBanner"><b>Exam Mode Active:</b> Full-screen mode supported; progress and time are saved automatically.</div>
+    <div id="resumeBanner" class="resume-note hidden"></div>
+    <div style="overflow:hidden;"><h2 id="examHeading" style="float:left;">Exam</h2><div id="timerBox">Time: 00:00 <span id="examProgressPill" class="exam-pill">0/0</span></div></div>
+    <div style="clear:both;"></div>
+    <div id="profileBox" class="hidden">
+        <div style="display:flex;align-items:center;">
+            <img id="profilePhoto" src="" onerror="this.style.display='none'">
+            <div id="profileInfo"></div>
+        </div>
+    </div>
+    <div id="flagPanel" class="hidden"><h4 style="margin:0 0 10px 0;">Flags</h4><div id="flagButtons"></div></div>
+    <form id="examForm" onsubmit="submitExam(event)">
+        <div id="questionsContainer"></div>
+        <div style="text-align:center;margin-top:15px;"><button type="submit" disabled>Submit Exam</button></div>
+        <p id="examMsg"></p>
+    </form>
+</div>
+
+<script>
+const DEFAULT_GMAIL_SYNC_URL = "https://script.google.com/macros/s/AKfycbx1_JfQ4FlagIUHU62hy3H2qUxOwMlFoBgWfq5qejDbnpDZ-zvKqDzZR7TMvYuASWz24Q/exec";
+const WGSS_INTERNAL_SECRET = "WGSS_2019_WOLKITE_SECURE_EXAM_PORTAL_KEY_#948271";
+
+let allowUnload = false, examActiveLock = false, pendingReentryContext = null;
+let students = [], questions = [], markSettings = { tfMark:1, mcMark:1 }, examSchedules = [], examMasterEnabled = true, reentryMode = "specific";
+let currentStudent = null, activeSchedule = null, examQuestions = [], timerSeconds = 0, timerInterval = null, currentIndex = 0, studentAnswers = [], flagged = [], savedState = null;
+let stuCameraStream = null, stuLoginPhotoData = null, heartbeatTimer = null;
+
+function getExamCloudUrl() { const s = (localStorage.getItem("wgss_gmail_sync_url") || "").trim(); if (s) return s; localStorage.setItem("wgss_gmail_sync_url", DEFAULT_GMAIL_SYNC_URL); return DEFAULT_GMAIL_SYNC_URL; }
+function toggleLoginPassword() { const p = document.getElementById("loginPass"); p.type = p.type === "password" ? "text" : "password"; }
+
+setInterval(() => { const el = document.getElementById("studentClock"); if (el) el.textContent = "Computer Time: " + new Date().toLocaleString(); }, 1000);
+
+/* Student Camera Profile Photo Capture (#8) */
+function openStudentCamera() {
+    document.getElementById("stuCameraBox").classList.remove("hidden");
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } }).then(s => { stuCameraStream = s; document.getElementById("stuCameraVideo").srcObject = s; }).catch(() => alert("Camera unavailable."));
+}
+function captureStudentCameraPhoto() {
+    const v = document.getElementById("stuCameraVideo"), c = document.getElementById("stuCameraCanvas");
+    c.width = v.videoWidth || 320; c.height = v.videoHeight || 240;
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    stuLoginPhotoData = c.toDataURL("image/jpeg", 0.78);
+    const img = document.getElementById("stuLoginPhotoPreview"); img.src = stuLoginPhotoData; img.classList.remove("hidden");
+    closeStudentCamera();
+}
+function closeStudentCamera() { document.getElementById("stuCameraBox").classList.add("hidden"); if (stuCameraStream) { stuCameraStream.getTracks().forEach(t => t.stop()); stuCameraStream = null; } }
+function openPhotoDB(retried) {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open("wgss_exam_db", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("student_photos", { keyPath: "id" });
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+            const db = req.result; db.onversionchange = () => db.close();
+            if (db.objectStoreNames.contains("student_photos")) return resolve(db);
+            db.close(); if (retried) return reject(new Error("photo storage"));
+            const del = indexedDB.deleteDatabase("wgss_exam_db");
+            del.onsuccess = () => openPhotoDB(true).then(resolve, reject); del.onerror = () => reject(del.error);
+        };
+    });
+}
+function savePhotoToIndexedDB(id, data) {
+    if (!id || !data) return;
+    openPhotoDB().then(db => db.transaction("student_photos", "readwrite").objectStore("student_photos").put({ id, data })).catch(() => {});
+}
+
+function enterExamFullscreen() {
+    document.body.classList.add("exam-maximized");
+    try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(()=>{}); } catch (_) {}
+    syncFullscreenButtonLabel();
+}
+function exitExamFullscreen() {
+    document.body.classList.remove("exam-maximized");
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{}); } catch (_) {}
+    syncFullscreenButtonLabel();
+}
+function toggleExamFullscreen() { if (document.body.classList.contains("exam-maximized")) exitExamFullscreen(); else enterExamFullscreen(); }
+function syncFullscreenButtonLabel() { const b = document.getElementById("fullscreenToggleBtn"); if (b) b.textContent = document.body.classList.contains("exam-maximized") ? "Minimize Full Screen" : "Maximize Full Screen"; }
+
+function mergeById(a, b) {
+    const map = new Map();
+    (a || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+    (b || []).forEach(x => { if (!x || !x.id) return; const p = map.get(x.id); if (!p || (x.updatedAt||0) >= (p.updatedAt||0)) map.set(x.id, x); });
+    return Array.from(map.values());
+}
+function restoreStudentPhotosToDB(photoMap) {
+    const entries = Object.entries(photoMap || {}).filter(([id, data]) => id && data);
+    if (!entries.length) return Promise.resolve();
+    return openPhotoDB().then(db => new Promise(resolve => {
+        const tx = db.transaction("student_photos", "readwrite");
+        entries.forEach(([id, data]) => tx.objectStore("student_photos").put({ id, data }));
+        tx.oncomplete = tx.onerror = () => resolve();
+    })).catch(() => {});
+}
+function pullExamDataFromCloud(manual) {
+    const url = getExamCloudUrl(); const st = document.getElementById("examCloudStatus");
+    return fetch(url + (url.includes("?")?"&":"?") + "action=load").then(r=>r.json()).then(async d => {
+        if (!d || !d.ok || !d.payload) return false;
+        const data = d.payload;
+        if (data.students) localStorage.setItem("wgss_students", JSON.stringify(data.students));
+        if (data.questions) localStorage.setItem("wgss_questions", JSON.stringify(data.questions));
+        if (data.worksheets) localStorage.setItem("wgss_worksheets", JSON.stringify(data.worksheets));
+        if (data.groupExercises) localStorage.setItem("wgss_group_exercises", JSON.stringify(data.groupExercises));
+        if (data.groupSubmissions) localStorage.setItem("wgss_group_submissions", JSON.stringify(mergeById(data.groupSubmissions, JSON.parse(localStorage.getItem("wgss_group_submissions")||"[]"))));
+        if (data.markSettings) localStorage.setItem("wgss_mark_settings", JSON.stringify(data.markSettings));
+        if (data.examSchedules) localStorage.setItem("wgss_exam_schedules", JSON.stringify(data.examSchedules));
+        if (typeof data.examMasterEnabled === "boolean") localStorage.setItem("wgss_exam_master_enabled", String(data.examMasterEnabled));
+        if (data.reentryMode) localStorage.setItem("wgss_reentry_mode", data.reentryMode);
+        if (data.reentryPermissions) localStorage.setItem("wgss_reentry_permissions", JSON.stringify(Object.assign({}, JSON.parse(localStorage.getItem("wgss_reentry_permissions")||"{}"), data.reentryPermissions)));
+        if (data.reentryRequests) localStorage.setItem("wgss_reentry_requests", JSON.stringify(mergeById(data.reentryRequests, JSON.parse(localStorage.getItem("wgss_reentry_requests")||"[]"))));
+        if (data.extraTime) localStorage.setItem("wgss_exam_extra_time", JSON.stringify(data.extraTime));
+        if (data.results) localStorage.setItem("wgss_results", JSON.stringify(mergeById(data.results, JSON.parse(localStorage.getItem("wgss_results")||"[]"))));
+        if (typeof data.globalResultAccess === "boolean") localStorage.setItem("wgss_global_result_access", String(data.globalResultAccess));
+        if (data.studentResultAccess) localStorage.setItem("wgss_student_result_access", JSON.stringify(Object.assign({}, JSON.parse(localStorage.getItem("wgss_student_result_access")||"{}"), data.studentResultAccess)));
+        if (data.worksheetSubmissions) localStorage.setItem("wgss_worksheet_submissions", JSON.stringify(mergeById(data.worksheetSubmissions, JSON.parse(localStorage.getItem("wgss_worksheet_submissions")||"[]"))));
+        await restoreStudentPhotosToDB(data.photos || {});
+        if (st) st.textContent = "Cloud Sync: Connected (" + new Date().toLocaleTimeString() + ")";
+        return true;
+    }).catch(() => { if (st && manual) st.textContent = "Cloud Sync: Offline"; return false; });
+}
+function pushStudentUpdateToCloud() {
+    const url = getExamCloudUrl();
+    fetch(url + (url.includes("?")?"&":"?") + "action=load").then(r=>r.json()).then(d => {
+        const base = (d && d.ok && d.payload) ? d.payload : {};
+        base.results = mergeById(base.results||[], JSON.parse(localStorage.getItem("wgss_results")||"[]"));
+        base.worksheetSubmissions = mergeById(base.worksheetSubmissions||[], JSON.parse(localStorage.getItem("wgss_worksheet_submissions")||"[]"));
+        base.groupSubmissions = mergeById(base.groupSubmissions||[], JSON.parse(localStorage.getItem("wgss_group_submissions")||"[]"));
+        base.reentryRequests = mergeById(base.reentryRequests||[], JSON.parse(localStorage.getItem("wgss_reentry_requests")||"[]"));
+        base.reentryPermissions = Object.assign({}, base.reentryPermissions||{}, JSON.parse(localStorage.getItem("wgss_reentry_permissions")||"{}"));
+        base.updatedAt = Date.now();
+        return fetch(url, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({ action:"save", payload:base }) });
+    }).catch(()=>{});
+}
+
+async function deriveWgssAesKey(saltBytes) {
+    const enc = new TextEncoder();
+    const km = await crypto.subtle.importKey("raw", enc.encode(WGSS_INTERNAL_SECRET), { name:"PBKDF2" }, false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name:"PBKDF2", salt:saltBytes, iterations:120000, hash:"SHA-256" }, km, { name:"AES-GCM", length:256 }, false, ["encrypt","decrypt"]);
+}
+async function decryptWgssPackageText(txt) {
+    const clean = String(txt||"").trim(); if (!clean.startsWith("WGSS_SECURE_PKG_V1::")) throw new Error("Invalid package");
+    const bin = atob(clean.slice("WGSS_SECURE_PKG_V1::".length)), bytes = new Uint8Array(bin.length);
+    for (let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    const plain = await crypto.subtle.decrypt({ name:"AES-GCM", iv:bytes.slice(16,28) }, await deriveWgssAesKey(bytes.slice(0,16)), bytes.slice(28));
+    return JSON.parse(new TextDecoder().decode(plain));
+}
+async function importEncryptedWgssFromFile(ev) {
+    const f = ev.target.files[0]; if (!f) return;
+    try {
+        const pkg = await decryptWgssPackageText(await f.text());
+        if (pkg.students) localStorage.setItem("wgss_students", JSON.stringify(pkg.students));
+        if (pkg.questions) localStorage.setItem("wgss_questions", JSON.stringify(pkg.questions));
+        if (pkg.worksheets) localStorage.setItem("wgss_worksheets", JSON.stringify(pkg.worksheets));
+        if (pkg.groupExercises) localStorage.setItem("wgss_group_exercises", JSON.stringify(pkg.groupExercises));
+        if (pkg.examSchedules) localStorage.setItem("wgss_exam_schedules", JSON.stringify(pkg.examSchedules));
+        if (pkg.markSettings) localStorage.setItem("wgss_mark_settings", JSON.stringify(pkg.markSettings));
+        await restoreStudentPhotosToDB(pkg.photos||{});
+        document.getElementById("encryptedPkgLoadStatus").textContent = "Loaded " + f.name;
+    } catch (e) { document.getElementById("encryptedPkgLoadStatus").textContent = "Error: " + e.message; }
+}
+
+(function initParams() {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("sync")) localStorage.setItem("wgss_gmail_sync_url", p.get("sync").trim());
+    window.addEventListener("DOMContentLoaded", async () => {
+        if (p.get("pkg")) {
+            try {
+                const r = await fetch(p.get("pkg").trim() + "?t=" + Date.now());
+                const pkg = await decryptWgssPackageText(await r.text());
+                if (pkg.students) localStorage.setItem("wgss_students", JSON.stringify(pkg.students));
+                if (pkg.questions) localStorage.setItem("wgss_questions", JSON.stringify(pkg.questions));
+                if (pkg.worksheets) localStorage.setItem("wgss_worksheets", JSON.stringify(pkg.worksheets));
+                if (pkg.groupExercises) localStorage.setItem("wgss_group_exercises", JSON.stringify(pkg.groupExercises));
+                if (pkg.examSchedules) localStorage.setItem("wgss_exam_schedules", JSON.stringify(pkg.examSchedules));
+                if (pkg.markSettings) localStorage.setItem("wgss_mark_settings", JSON.stringify(pkg.markSettings));
+                await restoreStudentPhotosToDB(pkg.photos||{});
+            } catch (_) {}
+        }
+        await pullExamDataFromCloud(false);
+    });
+})();
+
+function loadData() {
+    students = JSON.parse(localStorage.getItem("wgss_students") || "[]");
+    questions = JSON.parse(localStorage.getItem("wgss_questions") || "[]");
+    markSettings = JSON.parse(localStorage.getItem("wgss_mark_settings") || '{"tfMark":1,"mcMark":1}');
+    examMasterEnabled = localStorage.getItem("wgss_exam_master_enabled") !== "false";
+    examSchedules = JSON.parse(localStorage.getItem("wgss_exam_schedules") || "[]");
+    reentryMode = localStorage.getItem("wgss_reentry_mode") || "specific";
+}
+function isScheduleLiveNow(sc) {
+    if (!examMasterEnabled || !sc || !sc.active) return false;
+    if (sc.scheduleMode === "window") {
+        const now = Date.now(), s = sc.startAt ? new Date(sc.startAt).getTime() : null, e = sc.endAt ? new Date(sc.endAt).getTime() : null;
+        if (s && now < s) return false; if (e && now > e) return false;
+    }
+    return true;
+}
+function hasAlreadySubmitted(u, sub, sid) {
+    return JSON.parse(localStorage.getItem("wgss_results") || "[]").some(r => r.username === u && (sid && r.scheduleId ? r.scheduleId === sid : r.subject === sub));
+}
+function getMatchingSchedulesForStudent(stu) {
+    return examSchedules.filter(sc => isScheduleLiveNow(sc) && String(sc.grade) === String(stu.grade) && (!sc.section || sc.section === "ALL" || sc.section.toUpperCase() === String(stu.section||"").toUpperCase()) && !hasAlreadySubmitted(stu.username, sc.subject, sc.id));
+}
+function getStateStorageKey(u, sc) { return `wgss_exam_state_${u}_${sc.id || sc.subject}`; }
+function getReentryPermissions() { return JSON.parse(localStorage.getItem("wgss_reentry_permissions") || "{}"); }
+function saveReentryPermissions(o) { localStorage.setItem("wgss_reentry_permissions", JSON.stringify(o)); pushStudentUpdateToCloud(); }
+function getReentryRequests() { return JSON.parse(localStorage.getItem("wgss_reentry_requests") || "[]"); }
+function saveReentryRequests(a) { localStorage.setItem("wgss_reentry_requests", JSON.stringify(a)); pushStudentUpdateToCloud(); }
+function permKey(u, s) { return `${u}__${s}`; }
+function hasAdminContinuePermission(u, sc) { if (reentryMode === "whole") return true; const p = getReentryPermissions()[permKey(u, sc.id)]; return Boolean(p && p.allowed); }
+function consumeOneTimePermissionIfNeeded(u, sc) { if (reentryMode === "whole") return; const p = getReentryPermissions(), k = permKey(u, sc.id); if (p[k] && p[k].scope === "once") { delete p[k]; saveReentryPermissions(p); } }
+function recordInterruptionRequest(reason) {
+    if (!currentStudent || !activeSchedule || !examQuestions.length) return;
+    const reqs = getReentryRequests(), idx = reqs.findIndex(r => r.username === currentStudent.username && r.scheduleId === activeSchedule.id && r.status === "pending");
+    const entry = { id: idx>=0?reqs[idx].id:("REQ_"+Date.now()), username: currentStudent.username, scheduleId: activeSchedule.id, subject: activeSchedule.subject, reason, savedTime: timerSeconds, status:"pending", updatedAt:Date.now() };
+    if (idx>=0) reqs[idx]=entry; else reqs.push(entry);
+    saveReentryRequests(reqs);
+}
+function requestAdminContinuePermission() {
+    if (!pendingReentryContext) return;
+    const { stu, sched, saved } = pendingReentryContext, reqs = getReentryRequests();
+    reqs.push({ id:"REQ_"+Date.now(), username:stu.username, scheduleId:sched.id, subject:sched.subject, reason:"Requested Continue", savedTime:saved?.time||0, status:"pending", updatedAt:Date.now() });
+    saveReentryRequests(reqs);
+    document.getElementById("reentryStatusText").textContent = "Request sent to Admin.";
+}
+
+async function authenticateStudentWithCameraPhoto() {
+    const err = document.getElementById("loginError");
+    err.style.color = "#1a3d8f"; err.textContent = "Syncing...";
+    await pullExamDataFromCloud(false); loadData();
+    const u = document.getElementById("loginUser").value.trim(), p = document.getElementById("loginPass").value.trim();
+    err.style.color = "red"; err.textContent = "";
+    const stu = students.find(s => s.username === u && s.password === p);
+    if (!stu) { err.textContent = "Invalid username or password."; return null; }
+    if (!stu.active) { err.textContent = "Account inactive."; return null; }
+    if (stuLoginPhotoData) {
+        const pid = stu.photoId || ("STU_CAM_" + stu.id);
+        stu.photoId = pid; savePhotoToIndexedDB(pid, stuLoginPhotoData);
+        const idx = students.findIndex(x => x.id === stu.id); if (idx >= 0) { students[idx].photoId = pid; localStorage.setItem("wgss_students", JSON.stringify(students)); pushStudentUpdateToCloud(); }
+    }
+    return stu;
+}
+
+async function studentLogin() {
+    const stu = await authenticateStudentWithCameraPhoto(); if (!stu) return;
+    const err = document.getElementById("loginError");
+    if (!examMasterEnabled) { err.textContent = "Exams paused by Admin."; return; }
+    const matches = getMatchingSchedulesForStudent(stu);
+    if (!matches.length) { err.textContent = "No active exam available."; return; }
+    activeSchedule = await chooseExam(stu, matches); if (!activeSchedule) return;
+    const saved = JSON.parse(localStorage.getItem(getStateStorageKey(stu.username, activeSchedule)) || "null");
+    const hasSaved = Boolean(saved && saved.username === stu.username && Array.isArray(saved.questions) && saved.questions.length);
+    if (hasSaved && !hasAdminContinuePermission(stu.username, activeSchedule)) {
+        pendingReentryContext = { stu, sched: activeSchedule, saved };
+        document.getElementById("reentryRequestBox").classList.remove("hidden");
+        document.getElementById("reentryStatusText").textContent = "Admin permission required to continue.";
+        return;
+    }
+    if (hasSaved) consumeOneTimePermissionIfNeeded(stu.username, activeSchedule);
+    savedState = hasSaved ? saved : null;
+    currentStudent = stu;
+    startExam();
+}
+function studentLogoutSaveProgress() {
+    saveCurrentAnswer(); saveExamState("logout"); recordInterruptionRequest("Logged Out");
+    clearInterval(timerInterval); clearInterval(heartbeatTimer);
+    examActiveLock = false; allowUnload = true; exitExamFullscreen();
+    window.location.reload();
+}
+window.addEventListener("beforeunload", () => { if (!allowUnload && examActiveLock) { saveExamState("exit"); recordInterruptionRequest("Exit/Refresh"); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden && examActiveLock && !allowUnload) { saveExamState("hidden"); recordInterruptionRequest("Switched Tab"); } });
+
+function startExam() {
+    examActiveLock = true; allowUnload = false; enterExamFullscreen();
+    document.body.classList.remove("login-bg");
+    document.getElementById("loginSection").classList.add("hidden");
+    document.getElementById("examSection").classList.remove("hidden");
+    document.getElementById("flagPanel").classList.remove("hidden");
+    document.body.classList.add("exam-has-flags");
+    ["studentLogoutBtn","fullscreenToggleBtn"].forEach(id => document.getElementById(id).classList.remove("hidden"));
+    document.getElementById("examHeading").textContent = `${activeSchedule.title} — ${activeSchedule.subject}`;
+    document.getElementById("profilePhoto").removeAttribute("src");
+    const shownStudent = currentStudent;
+    loadStudentPhoto(currentStudent.photoId || ("STU_CAM_" + currentStudent.id)).then(d => { d = d || stuLoginPhotoData; if (d && shownStudent === currentStudent) document.getElementById("profilePhoto").src = d; });
+    document.getElementById("profileInfo").innerHTML = `<b>${currentStudent.first} ${currentStudent.father}</b> (${currentStudent.username}) — Grade ${currentStudent.grade} ${currentStudent.section} | Group ${currentStudent.group||"ALL"}`;
+    document.getElementById("profileBox").classList.remove("hidden");
+    buildExamQuestions();
+    if (savedState && Array.isArray(savedState.questions) && savedState.questions.length) {
+        examQuestions = savedState.questions; studentAnswers = savedState.answers || []; flagged = savedState.flagged || [];
+        currentIndex = Math.min(savedState.index || 0, examQuestions.length - 1);
+        timerSeconds = savedState.time > 0 ? savedState.time : activeSchedule.duration * 60;
+        document.getElementById("resumeBanner").textContent = "Resumed saved exam session.";
+        document.getElementById("resumeBanner").classList.remove("hidden");
+    } else {
+        currentIndex = 0; studentAnswers = new Array(examQuestions.length).fill(""); flagged = new Array(examQuestions.length).fill(false);
+        timerSeconds = activeSchedule.duration * 60;
+    }
+    saveExamState("online");
+    heartbeatTimer = setInterval(() => saveExamState("online"), 8000);
+    startTimer(); renderQuestionPage(); renderFlagButtons(); updateSubmitState();
+}
+function loadStudentPhoto(id) {
+    if (!id) return Promise.resolve(null);
+    return openPhotoDB().then(db => new Promise(res => {
+        const q = db.transaction("student_photos", "readonly").objectStore("student_photos").get(id);
+        q.onsuccess = () => res(q.result ? q.result.data : null); q.onerror = () => res(null);
+    })).catch(() => null);
+}
+function shuffleArraySeeded(arr, seedStr) {
+    const copy = arr.slice();
+    let h = 2166136261 >>> 0;
+    const s = String(seedStr || Math.random());
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+    }
+    function rand() {
+        h = (Math.imul(1664525, h) + 1013904223) >>> 0;
+        return h / 4294967296;
+    }
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+    }
+    return copy;
+}
+function getDeviceFingerprintSeed() {
+    let devId = localStorage.getItem("wgss_device_id");
+    if (!devId) {
+        devId = "DEV_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem("wgss_device_id", devId);
+    }
+    return devId;
+}
+function inQuestionSection(q, stu) {
+    const clean = v => String(v || "").toUpperCase().replace(/\s+/g, "");
+    const want = clean(q.section), sec = clean(stu.section);
+    if (!want || want === "ALL") return true;
+    return want.split(",").some(w => w === sec || w === clean(stu.grade) + sec);
+}
+function buildExamQuestions() {
+    const stuGroup = currentStudent.group || "ALL", schedSet = String(activeSchedule.testSet || "ALL").toUpperCase();
+    const pool = questions.filter(q => inQuestionSection(q, currentStudent) && String(q.grade) === String(activeSchedule.grade) && q.subject === activeSchedule.subject && (stuGroup==="ALL"?(q.group||"ALL")==="ALL":(q.group||"ALL")==="ALL"||q.group===stuGroup) && (schedSet==="ALL"||String(q.testSet||"ALL").toUpperCase()===schedSet));
+    const baseSeed = `${currentStudent.username}__${activeSchedule.id}__${getDeviceFingerprintSeed()}__${Date.now()}`;
+    const shuffledQs = shuffleArraySeeded(pool, baseSeed);
+    examQuestions = shuffledQs.map((q, idx) => {
+        const cloned = Object.assign({}, q);
+        if (cloned.type === "MC") {
+            const origKeys = ["A", "B", "C", "D"];
+            const optSeed = `${baseSeed}__Q${idx}__${(cloned.question || "").slice(0, 24)}`;
+            const perm = shuffleArraySeeded(origKeys, optSeed);
+            const origTexts = { A: cloned.A || "", B: cloned.B || "", C: cloned.C || "", D: cloned.D || "" };
+            const origCorrect = String(cloned.correct || "").toUpperCase();
+            let newCorrect = origCorrect;
+            origKeys.forEach((displayKey, pos) => {
+                const srcKey = perm[pos];
+                cloned[displayKey] = origTexts[srcKey];
+                if (srcKey === origCorrect) newCorrect = displayKey;
+            });
+            cloned.correct = newCorrect;
+            cloned._optionMap = { A: perm[0], B: perm[1], C: perm[2], D: perm[3] };
+            cloned._origCorrect = origCorrect;
+        }
+        return cloned;
+    });
+}
+function saveExamState(reason) {
+    if (!currentStudent || !activeSchedule || !examQuestions.length) return;
+    localStorage.setItem(getStateStorageKey(currentStudent.username, activeSchedule), JSON.stringify({
+        username: currentStudent.username, scheduleId: activeSchedule.id, subject: activeSchedule.subject,
+        time: timerSeconds, answers: studentAnswers, index: currentIndex, flagged, questions: examQuestions,
+        lastSavedAt: Date.now(), lastSeenAt: Date.now(), reason: reason || "online"
+    }));
+}
+function renderQuestionPage() {
+    const q = examQuestions[currentIndex], num = currentIndex + 1;
+    let html = `<div class="question-block"><div class="question-title">Q${num}. ${q.question||""} <button type="button" onclick="toggleFlag(${currentIndex})" style="float:right;background:${flagged[currentIndex]?'#facc15':'#ddd'};color:#000;">⚑</button></div><img id="qImageDisplay" class="question-img hidden"><div class="options">`;
+    if (q.type === "TF") html += `<label><input type="radio" name="ans" value="T"> True</label><label><input type="radio" name="ans" value="F"> False</label>`;
+    else ["A","B","C","D"].forEach(o => { html += `<label><input type="radio" name="ans" value="${o}"> ${o}) ${q[o]||""}</label>`; });
+    html += `</div></div><div style="display:flex;justify-content:space-between;"><button type="button" onclick="prevQuestion()" ${currentIndex===0?'disabled':''}>Previous</button><button type="button" onclick="nextQuestion()" ${currentIndex===examQuestions.length-1?'disabled':''}>Next</button></div>`;
+    document.getElementById("questionsContainer").innerHTML = html;
+    if (q.imageId) loadStudentPhoto(q.imageId).then(d => { if (d) { const el = document.getElementById("qImageDisplay"); el.src = d; el.classList.remove("hidden"); } });
+    if (studentAnswers[currentIndex]) { const sel = document.querySelector(`input[name="ans"][value="${studentAnswers[currentIndex]}"]`); if (sel) sel.checked = true; }
+    document.querySelectorAll("input[name='ans']").forEach(r => r.addEventListener("change", () => { studentAnswers[currentIndex] = r.value; updateSubmitState(); renderFlagButtons(); saveExamState(); }));
+}
+function toggleFlag(i) { flagged[i] = !flagged[i]; renderQuestionPage(); renderFlagButtons(); }
+function renderFlagButtons() {
+    const b = document.getElementById("flagButtons"); b.innerHTML = "";
+    examQuestions.forEach((_, i) => { const btn = document.createElement("button"); btn.type="button"; btn.textContent=i+1; btn.className="flag-btn "+(flagged[i]?"flagged":(studentAnswers[i]?"answered":"unanswered")); btn.onclick=()=>{saveCurrentAnswer();currentIndex=i;renderQuestionPage();renderFlagButtons();}; b.appendChild(btn); });
+}
+function saveCurrentAnswer() { const sel = document.querySelector("input[name='ans']:checked"); if (sel) studentAnswers[currentIndex] = sel.value; updateSubmitState(); saveExamState(); }
+function nextQuestion() { saveCurrentAnswer(); if (currentIndex < examQuestions.length - 1) { currentIndex++; renderQuestionPage(); renderFlagButtons(); } }
+function prevQuestion() { saveCurrentAnswer(); if (currentIndex > 0) { currentIndex--; renderQuestionPage(); renderFlagButtons(); } }
+function updateSubmitState() { document.getElementById("examForm").querySelector("button[type='submit']").disabled = !(studentAnswers.length === examQuestions.length && studentAnswers.every(Boolean)); }
+function startTimer() {
+    clearInterval(timerInterval); updateTimerDisplay();
+    timerInterval = setInterval(() => {
+        timerSeconds--;
+        if (timerSeconds <= 0) { clearInterval(timerInterval); submitExam(); }
+        else { updateTimerDisplay(); saveExamState(); }
+    }, 1000);
+}
+function updateTimerDisplay() { document.getElementById("timerBox").textContent = "Time: " + String(Math.floor(timerSeconds/60)).padStart(2,"0") + ":" + String(timerSeconds%60).padStart(2,"0"); }
+function submitExam(e) {
+    if (e) e.preventDefault(); clearInterval(timerInterval); clearInterval(heartbeatTimer); saveCurrentAnswer();
+    examActiveLock = false; allowUnload = true; exitExamFullscreen();
+    let score = 0, total = 0;
+    examQuestions.forEach((q, i) => { const m = q.type === "TF" ? markSettings.tfMark : markSettings.mcMark; total += m; if (studentAnswers[i] === q.correct) score += m; });
+    // The school cloud marks the exam when this device has no answer key
+    const pending = examQuestions.some(q => !q.correct);
+    if (pending) score = 0;
+    const rec = { id:"R"+Date.now(), pending, scheduleId:activeSchedule.id, examTitle:activeSchedule.title, username:currentStudent.username, name:`${currentStudent.first} ${currentStudent.father}`, grade:currentStudent.grade, section:currentStudent.section||"", subject:activeSchedule.subject, score, total, percent:total>0?Math.round(score/total*100):0, showInExamPage:true, questions:examQuestions, answers:studentAnswers };
+    const res = JSON.parse(localStorage.getItem("wgss_results")||"[]"); res.push(rec); localStorage.setItem("wgss_results", JSON.stringify(res));
+    localStorage.removeItem(getStateStorageKey(currentStudent.username, activeSchedule));
+    pushStudentUpdateToCloud();
+    document.getElementById("examMsg").style.color = "green"; document.getElementById("examMsg").textContent = pending ? "Exam submitted! Your score will appear after the school cloud marks it." : "Exam submitted!";
+    setTimeout(() => window.location.reload(), 2000);
+}
+
+/* Worksheets (#7 only updated worksheet result reviewed on submit) */
+let wsCurrentStudent = null, wsAllReleased = [], wsSelectedWorksheet = null, wsCurrentIndex = 0, wsStudentAnswers = [], wsCheckedFlags = [];
+async function openStudentWorksheetsLogin() {
+    const stu = await authenticateStudentWithCameraPhoto(); if (!stu) return;
+    wsCurrentStudent = stu;
+    document.body.classList.remove("login-bg");
+    ["loginSection","examSection","studentResultsSection","groupExerciseSection"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+    document.getElementById("worksheetHubSection").classList.remove("hidden");
+    document.getElementById("studentLogoutBtn").classList.remove("hidden");
+    document.getElementById("wsStudentMeta").textContent = `${stu.first} ${stu.father} (${stu.username})`;
+    renderStudentWorksheetList();
+}
+function backToStudentPortal() {
+    document.body.classList.add("login-bg");
+    ["worksheetHubSection","studentResultsSection","groupExerciseSection","examSection"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+    document.getElementById("loginSection").classList.remove("hidden");
+    document.getElementById("studentLogoutBtn").classList.add("hidden");
+}
+function renderStudentWorksheetList() {
+    const all = JSON.parse(localStorage.getItem("wgss_worksheets")||"[]");
+    wsAllReleased = all.filter(w => w.released && String(w.grade) === String(wsCurrentStudent.grade));
+    document.getElementById("wsListView").classList.remove("hidden"); document.getElementById("wsWorkspaceView").classList.add("hidden");
+    document.getElementById("wsCardsContainer").innerHTML = wsAllReleased.map(w => `<div class="question-block"><b>${w.title}</b> (${w.subject}) <button type="button" onclick="openWorksheetWorkspace('${w.id}')">Open</button></div>`).join("") || "<p>No worksheets.</p>";
+}
+function closeWorksheetWorkspace() { wsSelectedWorksheet = null; renderStudentWorksheetList(); }
+function openWorksheetWorkspace(id) {
+    wsSelectedWorksheet = wsAllReleased.find(w => w.id === id); if (!wsSelectedWorksheet) return;
+    const qs = wsSelectedWorksheet.questions || [];
+    wsCurrentIndex = 0; wsStudentAnswers = new Array(qs.length).fill(""); wsCheckedFlags = new Array(qs.length).fill(false);
+    document.getElementById("wsListView").classList.add("hidden"); document.getElementById("wsWorkspaceView").classList.remove("hidden");
+    document.getElementById("wsActiveTitle").textContent = wsSelectedWorksheet.title;
+    document.getElementById("wsSolutionsReviewBox").classList.add("hidden");
+    renderWsActiveAttachments(wsSelectedWorksheet);
+    renderSingleWsQuestion();
+}
+
+function renderWsActiveAttachments(ws) {
+    const box = document.getElementById("wsActiveAttachments");
+    if (!box) return;
+    const atts = (ws && Array.isArray(ws.attachments)) ? ws.attachments : [];
+    if (!atts.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.classList.remove("hidden");
+    box.innerHTML = `<div style="font-weight:bold;color:#1a3d8f;margin-bottom:6px;">Attached Files:</div>` +
+        atts.map(a => `<div id="ws_att_${a.id}" style="margin-bottom:6px;font-size:13px;">Loading ${a.name}...</div>`).join("");
+    atts.forEach(a => {
+        loadStudentPhoto(a.id).then(dataUrl => {
+            const el = document.getElementById("ws_att_" + a.id);
+            if (!el) return;
+            if (!dataUrl) { el.textContent = a.name + " (not available offline)"; return; }
+            if ((a.type || "").startsWith("image/")) {
+                el.innerHTML = `<div><b>${a.name}</b></div><img src="${dataUrl}" class="question-img" style="max-height:260px;"> <a href="${dataUrl}" download="${a.name}">Download Image</a>`;
+            } else {
+                el.innerHTML = `📄 <b>${a.name}</b> — <a href="${dataUrl}" download="${a.name}" style="color:#1a3d8f;font-weight:bold;">Download / Open</a>`;
+            }
+        });
+    });
+}
+function saveCurrentWsAnswer() {
+    const q = (wsSelectedWorksheet.questions||[])[wsCurrentIndex]; if (!q) return;
+    if (q.type === "SHORT") { const el = document.getElementById("wsq_single_txt"); if (el) wsStudentAnswers[wsCurrentIndex] = el.value.trim(); }
+    else { const sel = document.querySelector("input[name='wsq_single']:checked"); if (sel) wsStudentAnswers[wsCurrentIndex] = sel.value; }
+}
+function renderSingleWsQuestion() {
+    const qs = wsSelectedWorksheet.questions||[], q = qs[wsCurrentIndex], cur = wsStudentAnswers[wsCurrentIndex]||"";
+    let inp = q.type==="SHORT" ? `<input type="text" id="wsq_single_txt" value="${cur.replace(/"/g,"&quot;")}" placeholder="Type short answer...">` :
+        q.type==="TF" ? `<label><input type="radio" name="wsq_single" value="T" ${cur==="T"?"checked":""}> True</label><label><input type="radio" name="wsq_single" value="F" ${cur==="F"?"checked":""}> False</label>` :
+        ["A","B","C","D"].map(o=>`<label><input type="radio" name="wsq_single" value="${o}" ${cur===o?"checked":""}> ${o}) ${q[o]||""}</label>`).join("");
+    document.getElementById("wsQuestionsRender").innerHTML = `<div class="question-block"><div class="question-title">Q${wsCurrentIndex+1}. ${q.question}</div>${inp}</div>`;
+    document.getElementById("wsProgressLabel").textContent = `${wsCurrentIndex+1} / ${qs.length}`;
+}
+function prevWsQuestion() { saveCurrentWsAnswer(); if (wsCurrentIndex>0) { wsCurrentIndex--; renderSingleWsQuestion(); } }
+function nextWsQuestion() { saveCurrentWsAnswer(); if (wsCurrentIndex<(wsSelectedWorksheet.questions||[]).length-1) { wsCurrentIndex++; renderSingleWsQuestion(); } }
+function checkCurrentWsQuestion() { saveCurrentWsAnswer(); wsCheckedFlags[wsCurrentIndex]=true; const q=wsSelectedWorksheet.questions[wsCurrentIndex]; const b=document.getElementById("wsSingleSolutionBox"); b.classList.remove("hidden"); b.innerHTML=`<b>Answer:</b> ${q.correct}<br><b>Solution:</b> ${q.solution||"-"}`; }
+function submitWorksheetAnswers(e) {
+    e.preventDefault(); saveCurrentWsAnswer();
+    const qs = wsSelectedWorksheet.questions||[]; let score = 0, total = 0;
+    const items = qs.map((q, i) => {
+        const maxM = q.maxMark || 1; total += maxM;
+        const ans = wsStudentAnswers[i] || "";
+        const ok = ans.trim().toLowerCase() === String(q.correct||"").trim().toLowerCase();
+        const mark = ok ? maxM : 0; score += mark;
+        return { question:q.question, type:q.type, maxMark:maxM, assignedMark:mark, studentAnswer:ans, correct:q.correct, solution:q.solution||"", isCorrect:ok };
+    });
+    const rec = { id:"WSS_"+Date.now(), worksheetId:wsSelectedWorksheet.id, worksheetTitle:wsSelectedWorksheet.title, subject:wsSelectedWorksheet.subject, grade:wsSelectedWorksheet.grade, section:wsSelectedWorksheet.section||"", username:wsCurrentStudent.username, name:`${wsCurrentStudent.first} ${wsCurrentStudent.father}`, score, total, items, submittedAt:Date.now(), updatedAt:Date.now() };
+    const all = JSON.parse(localStorage.getItem("wgss_worksheet_submissions")||"[]").filter(s => !(s.username===wsCurrentStudent.username && s.worksheetId===wsSelectedWorksheet.id));
+    all.push(rec); localStorage.setItem("wgss_worksheet_submissions", JSON.stringify(all));
+    pushStudentUpdateToCloud();
+    const rev = document.getElementById("wsSolutionsReviewBox"); rev.classList.remove("hidden");
+    rev.innerHTML = `<h4>Updated Worksheet Review Only: ${rec.worksheetTitle}</h4><div><b>Score:</b> ${score} / ${total}</div>` + items.map((it,i)=>`<div style="margin-top:6px;">Q${i+1}: <b>${it.studentAnswer||"(Blank)"}</b> (Mark: ${it.assignedMark}/${it.maxMark}) — Sol: ${it.solution}</div>`).join("");
+}
+
+/* Group Exercises (#16) */
+let grpCurrentStudent = null;
+async function openStudentGroupExercisesLogin() {
+    const stu = await authenticateStudentWithCameraPhoto(); if (!stu) return;
+    grpCurrentStudent = stu;
+    document.body.classList.remove("login-bg");
+    ["loginSection","examSection","worksheetHubSection","studentResultsSection"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+    document.getElementById("groupExerciseSection").classList.remove("hidden");
+    document.getElementById("studentLogoutBtn").classList.remove("hidden");
+    document.getElementById("grpStudentMeta").textContent = `${stu.first} ${stu.father} (${stu.username})`;
+    const exs = JSON.parse(localStorage.getItem("wgss_group_exercises")||"[]").filter(g => String(g.grade) === String(stu.grade));
+    document.getElementById("grpCardsContainer").innerHTML = exs.map(g => `<div class="question-block"><b>${g.title}</b> (${g.subject}) <button type="button" onclick="openGroupExerciseForm('${g.id}')">Work</button></div>`).join("") || "<p>No group exercises.</p>";
+}
+function openGroupExerciseForm(id) {
+    const g = JSON.parse(localStorage.getItem("wgss_group_exercises")||"[]").find(x=>x.id===id); if (!g) return;
+    const w = document.getElementById("grpWorkspace"); w.classList.remove("hidden");
+    const qsHtml = (g.questions||[]).map((q,i)=>`<div class="field"><label>Q${i+1}. ${q}</label><textarea id="grp_ans_${i}" rows="2"></textarea></div>`).join("");
+    w.innerHTML = `<div class="question-block"><h4>${g.title}</h4><div class="field"><label>Add Group Member by Username</label><input type="text" id="grpExtraMember" placeholder="wk/10A/20/2019, wk/10A/21/2019" oninput="showMemberNames(this.value)"><div id="grpMemberNames"></div></div>${qsHtml}<button type="button" class="success" onclick="submitGroupExercise('${g.id}')">Submit Group Exercise</button></div>`;
+}
+function submitGroupExercise(id) {
+    const g = JSON.parse(localStorage.getItem("wgss_group_exercises")||"[]").find(x=>x.id===id); if (!g) return;
+    const extra = (document.getElementById("grpExtraMember").value||"").trim();
+    const answers = (g.questions||[]).map((q,i)=>({ question:q, answer:(document.getElementById("grp_ans_"+i).value||"").trim() }));
+    const rec = { id:"GSUB_"+Date.now(), exerciseId:g.id, exerciseTitle:g.title, subject:g.subject, leaderUsername:grpCurrentStudent.username, arrangedMembers:g.arrangedMembers||[], studentAddedMembers:extra.split(",").map(x=>x.trim()).filter(Boolean), answers, maxMark:g.maxMark||10, assignedMark:null, updatedAt:Date.now() };
+    const all = JSON.parse(localStorage.getItem("wgss_group_submissions")||"[]"); all.push(rec);
+    localStorage.setItem("wgss_group_submissions", JSON.stringify(all));
+    pushStudentUpdateToCloud(); alert("Group exercise submitted!");
+}
+
+/* Results & Semester 100 (#4 active/inactive visibility, #15 out of 100) */
+let resCurrentStudent = null, stuBarInst = null, stuLineInst = null;
+async function openStudentResultsLogin() {
+    const stu = await authenticateStudentWithCameraPhoto(); if (!stu) return;
+    resCurrentStudent = stu;
+    document.body.classList.remove("login-bg");
+    ["loginSection","examSection","worksheetHubSection","groupExerciseSection"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+    document.getElementById("studentResultsSection").classList.remove("hidden");
+    document.getElementById("resStudentMeta").textContent = `${stu.first} ${stu.father} (${stu.username})`;
+    populateStudentResultSubjects(); renderStudentResultsAndCharts();
+}
+function closeStudentResultsSection() { backToStudentPortal(); }
+async function refreshStudentResultsView() { await pullExamDataFromCloud(false); populateStudentResultSubjects(); renderStudentResultsAndCharts(); }
+function isStudentResultViewingAllowed(username) {
+    if (localStorage.getItem("wgss_global_result_access") === "false") return false;
+    try {
+        const map = JSON.parse(localStorage.getItem("wgss_student_result_access") || "{}");
+        if (username && map[username] === false) return false;
+    } catch (_) {}
+    return true;
+}
+function getStudentAllRecords(u) {
+    const exams = JSON.parse(localStorage.getItem("wgss_results")||"[]").filter(r => r.username === u && r.showInExamPage !== false && !r.pending).map(r => ({ type:r.isManual?"Manual":"Exam", title:r.examTitle||(r.subject+" Exam"), subject:r.subject, score:Number(r.score||0), total:Number(r.total||0), percent:r.total>0?Math.round(r.score/r.total*100):0 }));
+    const wss = JSON.parse(localStorage.getItem("wgss_worksheet_submissions")||"[]").filter(w => w.username === u).map(w => ({ type:"Worksheet", title:w.worksheetTitle, subject:w.subject, score:Number(w.score||0), total:Number(w.total||0), percent:w.total>0?Math.round(w.score/w.total*100):0 }));
+    const last = new Map(wss.map(w => [w.title + "|" + w.subject, w]));
+    return exams.concat([...last.values()]);
+}
+function populateStudentResultSubjects() {
+    const recs = getStudentAllRecords(resCurrentStudent.username), sel = document.getElementById("stuResSubjectFilter");
+    sel.innerHTML = '<option value="ALL">All Subjects</option>';
+    Array.from(new Set(recs.map(r=>r.subject))).forEach(s => { const o = document.createElement("option"); o.value=s; o.textContent=s; sel.appendChild(o); });
+}
+function renderStudentResultsAndCharts() {
+    if (!resCurrentStudent || !isStudentResultViewingAllowed(resCurrentStudent.username)) {
+        const msg = '<div class="question-block" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;"><b>Results Disabled:</b> Your teacher or administrator has currently disabled viewing results for your account.</div>';
+        document.getElementById("stuSubject100TableWrap").innerHTML = msg;
+        document.getElementById("stuResultsTableWrap").innerHTML = "";
+        if (stuBarInst) { stuBarInst.destroy(); stuBarInst = null; }
+        if (stuLineInst) { stuLineInst.destroy(); stuLineInst = null; }
+        return;
+    }
+    const subF = document.getElementById("stuResSubjectFilter").value || "ALL";
+    const recs = getStudentAllRecords(resCurrentStudent.username).filter(r => subF==="ALL" || r.subject===subF);
+    const map = new Map();
+    recs.forEach(r => { if (!map.has(r.subject)) map.set(r.subject, { subject:r.subject, count:0, raw:0, max:0 }); const it = map.get(r.subject); it.count++; it.raw+=r.score; it.max+=r.total; });
+    const subRows = Array.from(map.values()).map(s => ({ ...s, out100: s.max>0 ? Number((s.raw/s.max*100).toFixed(1)) : 0 }));
+    document.getElementById("stuSubject100TableWrap").innerHTML = `<table style="width:100%;border-collapse:collapse;"><thead><tr><th>Subject</th><th>Items</th><th>Raw</th><th>Semester Out of 100</th></tr></thead><tbody>` + subRows.map(s=>`<tr><td>${s.subject}</td><td>${s.count}</td><td>${s.raw}/${s.max}</td><td><b>${s.out100} / 100</b></td></tr>`).join("") + `</tbody></table>`;
+    document.getElementById("stuResultsTableWrap").innerHTML = `<table style="width:100%;border-collapse:collapse;"><thead><tr><th>Type</th><th>Subject</th><th>Title</th><th>Score</th><th>%</th></tr></thead><tbody>` + recs.map(r=>`<tr><td>${r.type}</td><td>${r.subject}</td><td>${r.title}</td><td>${r.score}/${r.total}</td><td>${r.percent}%</td></tr>`).join("") + `</tbody></table>`;
+    if (typeof Chart !== "undefined") {
+        if (stuBarInst) stuBarInst.destroy();
+        stuBarInst = new Chart(document.getElementById("stuSubjectBarChart"), { type:"bar", data:{ labels:subRows.map(s=>s.subject), datasets:[{ label:"Out of 100", data:subRows.map(s=>s.out100), backgroundColor:"#1a3d8f" }] }, options:{ scales:{ y:{ beginAtZero:true, max:100 } } } });
+        if (stuLineInst) stuLineInst.destroy();
+        stuLineInst = new Chart(document.getElementById("stuTrendLineChart"), { type:"line", data:{ labels:recs.map((r,i)=>`${r.subject} #${i+1}`), datasets:[{ label:"%", data:recs.map(r=>r.percent), borderColor:"#16a34a" }] }, options:{ scales:{ y:{ beginAtZero:true, max:100 } } } });
+    }
+}
+</script>
+
+<!-- WGSS Additive Future Extension Module (Non-Destructive) -->
+<script id="wgss-future-extension-exam">
+(function() {
+  if (window.__wgssFutureExtensionExamLoaded) return;
+  window.__wgssFutureExtensionExamLoaded = true;
+
+  const STORAGE_KEY = "wgss_future_extensions_v1";
+
+  function readExtensions() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return {
+        modules: Array.isArray(raw.modules) ? raw.modules : [],
+        hooks: Array.isArray(raw.hooks) ? raw.hooks : [],
+        updatedAt: raw.updatedAt || null
+      };
+    } catch (_) {
+      return { modules: [], hooks: [], updatedAt: null };
+    }
+  }
+
+  window.WGSSFutureExtensions = {
+    version: "1.0.0-additive",
+    page: "exam",
+    list: function() { return readExtensions(); },
+    runHooks: function(name, ctx) {
+      const list = (window.__wgssExtensionCallbacks && window.__wgssExtensionCallbacks[name]) || [];
+      return list.map(fn => {
+        try { return fn(ctx); } catch (e) { return { error: String(e) }; }
+      });
+    }
+  };
+})();
+</script>
+
+<script id="wgss-addons-exam">
+(function() {
+  const AUDIT_KEY = "wgss_audit_log_v1";
+  const QUEUE_KEY = "wgss_offline_sync_queue_v1";
+  function readJSON(k, fb) { try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(fb)); } catch (_) { return fb; } }
+  function appendAudit(actor, action, details) {
+    const logs = readJSON(AUDIT_KEY, []);
+    logs.unshift({ id: "AUD_" + Date.now() + "_" + Math.random().toString(36).slice(2,5), page: "exam", actor: actor || "student", action: String(action||""), details: String(details||""), at: new Date().toLocaleString() });
+    localStorage.setItem(AUDIT_KEY, JSON.stringify(logs.slice(0, 500)));
+  }
+  function enqueueSync(type, record) {
+    const q = readJSON(QUEUE_KEY, []);
+    q.push({ id: "Q_" + Date.now(), type, record, queuedAt: Date.now() });
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && window.examActiveLock && window.currentStudent) {
+      appendAudit(currentStudent.username, "TAB_SWITCH", (activeSchedule && activeSchedule.subject) || "");
+    }
+  });
+  const origGrpSub = window.submitGroupExercise;
+  if (typeof origGrpSub === "function") {
+    window.submitGroupExercise = function(id) {
+      const res = origGrpSub.apply(this, arguments);
+      const toast = document.getElementById("grpToastBanner");
+      if (toast) { toast.textContent = "Group exercise submitted and queued for sync."; toast.classList.remove("hidden"); }
+      appendAudit((grpCurrentStudent && grpCurrentStudent.username) || "student", "GROUP_SUBMIT", id);
+      return res;
+    };
+  }
+  const origUpdateSub = window.updateSubmitState;
+  if (typeof origUpdateSub === "function") {
+    window.updateSubmitState = function() {
+      const res = origUpdateSub.apply(this, arguments);
+      const pill = document.getElementById("examProgressPill");
+      if (pill && Array.isArray(window.studentAnswers) && Array.isArray(window.examQuestions)) {
+        const ans = studentAnswers.filter(Boolean).length;
+        const flg = (window.flagged || []).filter(Boolean).length;
+        pill.textContent = `${ans}/${examQuestions.length} • ⚑${flg}`;
+      }
+      return res;
+    };
+  }
+  window.addEventListener("online", () => {
+    const q = readJSON(QUEUE_KEY, []);
+    if (q.length && typeof window.pushStudentUpdateToCloud === "function") {
+      try { pushStudentUpdateToCloud(); localStorage.setItem(QUEUE_KEY, "[]"); } catch (_) {}
+    }
+  });
+  window.WGSSQueueHelper = { enqueueSync, count: () => readJSON(QUEUE_KEY, []).length };
+})();
+</script>
+
+
+<script id="wgss-2026-ui-polish">
+(function() {
+  const THEME_KEY = "wgss_ui_theme_2026";
+  function applyTheme(mode) {
+    const isDark = mode === "dark";
+    document.body.classList.toggle("wgss-dark", isDark);
+    document.querySelectorAll(".wgss-theme-toggle").forEach(btn => {
+      btn.textContent = isDark ? "☀ Light Mode" : "🌙 Cyber Mode";
+    });
+  }
+  function injectToggle() {
+    const header = document.querySelector("header");
+    if (!header || header.querySelector(".wgss-theme-toggle")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wgss-theme-toggle";
+    btn.title = "Toggle 2026 Light / Cyber Dark Theme";
+    btn.onclick = () => {
+      const next = document.body.classList.contains("wgss-dark") ? "light" : "dark";
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    };
+    const rightBox = header.lastElementChild;
+    if (rightBox && rightBox !== header.firstElementChild) {
+      rightBox.prepend(btn);
+    } else {
+      header.appendChild(btn);
+    }
+    applyTheme(localStorage.getItem(THEME_KEY) || "light");
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", injectToggle);
+  } else {
+    injectToggle();
+  }
+})();
+</script>
+
+
+<script id="wgss-future-upgrade-v6-js">
+(function() {
+  if (window.__wgssFutureUpgradeV6) return;
+  window.__wgssFutureUpgradeV6 = true;
+  const IS_ADMIN = false;
+  const QUEUE_KEY = "wgss_offline_sync_queue_v1";
+  const AUDIT_KEY = "wgss_audit_log_v1";
+  function readJSON(k, fb) { try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(fb)); } catch (_) { return fb; } }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+  function ensureBadge() {
+    const header = document.querySelector("header");
+    if (!header || document.getElementById("wgssV6StatusPill")) return;
+    const pill = document.createElement("span");
+    pill.id = "wgssV6StatusPill";
+    pill.className = "wgss-v6-pill";
+    const right = header.lastElementChild;
+    if (right && right !== header.firstElementChild) right.prepend(pill);
+    else header.appendChild(pill);
+  }
+  function refreshStatus() {
+    ensureBadge();
+    const pill = document.getElementById("wgssV6StatusPill");
+    const qLen = readJSON(QUEUE_KEY, []).length;
+    if (pill) {
+      pill.textContent = navigator.onLine ? (qLen ? `Online • Queue ${qLen}` : "Online • Synced") : `Offline • Queue ${qLen}`;
+    }
+  }
+  function appendAudit(action, details) {
+    const logs = readJSON(AUDIT_KEY, []);
+    logs.unshift({
+      id: "AUD_" + Date.now() + "_" + Math.random().toString(36).slice(2,6),
+      page: IS_ADMIN ? "admin" : "exam",
+      actor: (window.currentStudent && currentStudent.username) || (window.currentTeacher && currentTeacher.username) || (window.currentAdmin && currentAdmin.username) || "system",
+      action,
+      details: String(details || ""),
+      at: new Date().toLocaleString()
+    });
+    writeJSON(AUDIT_KEY, logs.slice(0, 500));
+  }
+  window.WGSSFutureUpgrade = {
+    version: "6.0.0-additive",
+    queueAction: function(type, payload) {
+      const q = readJSON(QUEUE_KEY, []);
+      q.push({ id: "Q_" + Date.now(), type, payload, at: Date.now() });
+      writeJSON(QUEUE_KEY, q);
+      refreshStatus();
+    },
+    flushQueue: function() {
+      const q = readJSON(QUEUE_KEY, []);
+      if (!q.length || !navigator.onLine) return;
+      if (IS_ADMIN && typeof window.pushToGmailStorage === "function") {
+        try { window.pushToGmailStorage(false); } catch (_) {}
+      } else if (!IS_ADMIN && typeof window.pushStudentUpdateToCloud === "function") {
+        try { window.pushStudentUpdateToCloud(); } catch (_) {}
+      }
+    },
+    audit: appendAudit
+  };
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && window.examActiveLock) {
+      appendAudit("FULLSCREEN_EXIT", "Exited full-screen during active exam");
+    }
+  });
+  window.addEventListener("online", () => { appendAudit("NET_ONLINE", "Connection restored"); window.WGSSFutureUpgrade.flushQueue(); refreshStatus(); });
+  window.addEventListener("offline", () => { appendAudit("NET_OFFLINE", "Connection lost"); refreshStatus(); });
+  setInterval(refreshStatus, 3000);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", refreshStatus);
+  else refreshStatus();
+})();
+</script>
+
+
+<script id="wgss-exam-fullscreen-fix-v7">
+(function() {
+  function isAnyFullscreen() {
+    return Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement ||
+      document.body.classList.contains("exam-maximized")
+    );
+  }
+
+  function syncBtn() {
+    const btn = document.getElementById("fullscreenToggleBtn");
+    if (!btn) return;
+    const active = Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.body.classList.contains("exam-maximized")
+    );
+    btn.textContent = active ? "Exit Full Screen" : "Maximize Full Screen";
+  }
+
+  window.enterExamFullscreen = function() {
+    document.body.classList.add("exam-maximized");
+    document.body.classList.add("wgss-pseudo-fullscreen");
+    const el = document.documentElement;
+    try {
+      if (el.requestFullscreen && !document.fullscreenElement) {
+        const p = el.requestFullscreen();
+        if (p && typeof p.catch === "function") p.catch(function(){});
+      } else if (el.webkitRequestFullscreen && !document.webkitFullscreenElement) {
+        el.webkitRequestFullscreen();
+      }
+    } catch (_) {}
+    syncBtn();
+  };
+
+  window.exitExamFullscreen = function() {
+    document.body.classList.remove("exam-maximized");
+    document.body.classList.remove("wgss-pseudo-fullscreen");
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        const p = document.exitFullscreen();
+        if (p && typeof p.catch === "function") p.catch(function(){});
+      } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch (_) {}
+    syncBtn();
+  };
+
+  window.toggleExamFullscreen = function() {
+    if (isAnyFullscreen() && (document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains("exam-maximized"))) {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        window.exitExamFullscreen();
+      } else {
+        document.body.classList.toggle("exam-maximized");
+        document.body.classList.toggle("wgss-pseudo-fullscreen");
+        syncBtn();
+      }
+    } else {
+      window.enterExamFullscreen();
+    }
+  };
+
+  // Trigger full screen on login click (user gesture) when exam starts
+  const origStudentLogin = window.studentLogin;
+  if (typeof origStudentLogin === "function") {
+    window.studentLogin = async function() {
+      try {
+        const el = document.documentElement;
+        if (el.requestFullscreen && !document.fullscreenElement) {
+          el.requestFullscreen().catch(function(){});
+        }
+      } catch (_) {}
+      return origStudentLogin.apply(this, arguments);
+    };
+  }
+
+  // Ensure flag panel & nav row never collide with Next/Submit on large question counts
+  const origRenderQ = window.renderQuestionPage;
+  if (typeof origRenderQ === "function") {
+    window.renderQuestionPage = function() {
+      const r = origRenderQ.apply(this, arguments);
+      const container = document.getElementById("questionsContainer");
+      if (container) {
+        const lastDiv = container.lastElementChild;
+        if (lastDiv && lastDiv.querySelector && lastDiv.querySelector("button[onclick*='nextQuestion']")) {
+          lastDiv.classList.add("exam-nav-row");
+        }
+      }
+      return r;
+    };
+  }
+
+  ["fullscreenchange", "webkitfullscreenchange", "orientationchange", "resize"].forEach(function(ev) {
+    window.addEventListener(ev, function() {
+      if (ev === "fullscreenchange" || ev === "webkitfullscreenchange") {
+        const fsNow = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (!fsNow && !window.examActiveLock) {
+          document.body.classList.remove("exam-maximized");
+          document.body.classList.remove("wgss-pseudo-fullscreen");
+        }
+      }
+      syncBtn();
+    });
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncBtn);
+  } else {
+    syncBtn();
+  }
+})();
+</script>
+
+<script>
+(()=>{
+const ADMIN=false;
+/* A browser may still hold an old cloud address. Use the address written in the page, unless an admin saved another one here. */
+const want=localStorage.getItem('wgss_trusted_url')||DEFAULT_GMAIL_SYNC_URL;
+localStorage.setItem('wgss_gmail_sync_url',want);
+if(ADMIN){const keep=window.saveGmailSyncSettings;if(keep)window.saveGmailSyncSettings=(...a)=>{const r=keep(...a),u=(localStorage.getItem('wgss_gmail_sync_url')||'').trim();if(u)localStorage.setItem('wgss_trusted_url',u);return r}}
+if(ADMIN){
+ /* This browser holds one student's copy: get the full data back before anything is saved. */
+ if(localStorage.getItem('wgss_partial')){const push=window.pushToGmailStorage;window.pushToGmailStorage=async()=>{};
+  addEventListener('load',async()=>{if(await window.pullFromGmailStorage(true)){localStorage.removeItem('wgss_partial');location.reload()}else alert('Cloud data is not loaded, so saving to the cloud is off. Reload and enter the staff key.')})}
+ return;
+}
+const Q='wgss_outbox', read=()=>JSON.parse(localStorage.getItem(Q)||'[]');
+const note=document.createElement('div');note.style.cssText='position:fixed;top:0;left:0;right:0;z-index:100000;padding:8px;text-align:center;background:#ffe714;color:#000;display:none';document.body.append(note);
+const show=t=>{note.textContent=t;note.style.display=t?'block':'none'};
+let busy=false;
+async function flush(){if(busy)return;busy=true;
+ try{for(const item of read()){show('Sending your work to the school cloud. Keep this page open.');
+  const j=await(await window.wgssGuard.send(getExamCloudUrl(),{action:'save',auth:item.auth,payload:item.payload})).json();
+  if(!j.ok)throw 0;
+  localStorage.setItem(Q,JSON.stringify(read().filter(x=>x.id!==item.id)));show('Saved to the school cloud.');setTimeout(()=>show(''),5000)}}
+ catch(e){show('Not yet saved to the cloud. It will try again. Tell your teacher if this stays.')}
+ busy=false}
+window.pushStudentUpdateToCloud=()=>{const auth=window.wgssGuard.student();if(!auth)return;
+ const own=k=>JSON.parse(localStorage.getItem(k)||'[]').filter(r=>(r.username||r.leaderUsername)===auth.u);
+ const q=read();q.push({id:Date.now()+'_'+Math.random(),auth,payload:{results:own('wgss_results'),worksheetSubmissions:own('wgss_worksheet_submissions'),groupSubmissions:own('wgss_group_submissions'),reentryRequests:own('wgss_reentry_requests')}});
+ localStorage.setItem(Q,JSON.stringify(q));flush()};
+flush();setInterval(flush,20000);addEventListener('online',flush);
+})();</script>
+<script>
+(()=>{
+const ADMIN=false, K='wgss_addon_v1';
+const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const data=()=>Object.assign({att:{},notices:[],explain:{}},rd(K,{}));
+const write=d=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){alert('Storage is full. Nothing was saved.')}};
+let timer,chain=Promise.resolve();
+const P=K+'_pending', nid=n=>[n.d,n.g||'',n.t].join('|'), pend=()=>Object.assign({att:{},explain:{},add:[],del:[]},rd(P,{}));
+const put=d=>{const old=data();write(d);if(!isAdmin)return;const q=pend();
+ Object.entries(d.att).forEach(([day,m])=>Object.entries(m).forEach(([u,c])=>{if(old.att[day]?.[u]!==c)(q.att[day]||={})[u]=c}));
+ Object.entries(d.explain).forEach(([k,v])=>{if(old.explain[k]!==v)q.explain[k]=v});
+ const had=old.notices.map(nid),has=d.notices.map(nid);
+ d.notices.filter(n=>!had.includes(nid(n))).forEach(n=>{q.add.push(n);q.del=q.del.filter(x=>x!==nid(n))});
+ had.filter(x=>!has.includes(x)).forEach(x=>{q.del.push(x);q.add=q.add.filter(n=>nid(n)!==x)});
+ localStorage.setItem(P,JSON.stringify(q));clearTimeout(timer);timer=setTimeout(sync,500)};
+const sync=()=>chain=chain.then(run);
+async function run(){try{
+ const f=ADMIN?window.getAdminSyncUrl:window.getExamCloudUrl,url=f&&f();if(!url)return;
+ const sent=localStorage.getItem(P);
+ if(sent){const r=await(await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveAddon',payload:JSON.parse(sent)})})).json();
+  if(!r.ok)return;if(localStorage.getItem(P)===sent)localStorage.removeItem(P)}
+ const j=await(await fetch(url+(url.includes('?')?'&':'?')+'action=loadAddon')).json();
+ if(!j.ok||!j.payload||localStorage.getItem(P))return;
+ const c=j.payload,d=data();Object.keys(c.att).forEach(k=>d.att[k]=Object.assign(d.att[k]||{},c.att[k]));
+ Object.assign(d.explain,c.explain);d.notices=c.notices;write(d)}catch(e){}}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const el=(t,h,c)=>{const e=document.createElement(t);e.innerHTML=h||'';if(c)e.className=c;return e};
+const stu=()=>rd('wgss_students',[]), res=()=>rd('wgss_results',[]);
+const name=s=>`${s.first||''} ${s.father||''}`.trim();
+const uniq=a=>[...new Set(a.map(String))].sort();
+const save=(n,t)=>{const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t]));a.download=n;a.click()};
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+let box,body,isAdmin=false;
+
+document.head.append(el('style',`#xb{position:fixed;left:12px;bottom:12px;z-index:99998;padding:12px 16px;border:0;border-radius:24px;background:#00387a;color:#ffe714;font-weight:700}
+#xo{position:fixed;inset:0;z-index:99999;background:#fff;color:#0b1f3a;overflow:auto;padding:12px;font:15px system-ui}
+#xo button,#xo input,#xo select,#xo textarea{font:inherit;width:auto;margin:3px;padding:8px 10px;border:1px solid #0052a8;border-radius:6px;background:#fff;color:#0b1f3a}
+#xo textarea{width:100%;box-sizing:border-box}#xo table{width:100%;border-collapse:collapse}#xo td,#xo th{border:1px solid #cbd5e1;padding:6px;text-align:left;color:#0b1f3a;background:#fff}
+#xo .r{display:flex;flex-wrap:wrap;align-items:center;box-sizing:border-box;border:1px solid #cbd5e1;justify-content:space-between;width:100%;margin:4px 0;padding:14px}#xo .P{background:#dcfce7}#xo .A{background:#fee2e2}#xo .L{background:#fef9c3}#xo .E{background:#dbeafe}`));
+
+function open(tabs){
+ box?.remove();box=el('div','<button id="xc">Close</button><nav></nav><div></div>');box.id='xo';document.body.append(box);
+ box.querySelector('#xc').onclick=()=>box.remove();body=box.lastChild;
+ for(const [n,f] of tabs){const b=el('button',n);b.onclick=()=>{body.innerHTML='';f()};box.querySelector('nav').append(b)}
+ body.innerHTML='';tabs[0][1]();
+}
+const add=(...a)=>body.append(...a);
+const select=(label,vals)=>{const s=el('select',`<option value="">${label}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join(''));return s};
+const btn=(t,f)=>{const b=el('button',t);b.onclick=f;return b};
+function classPicker(onchange){
+ const g=select('All grades',uniq(stu().map(s=>s.grade))),s=select('All sections',uniq(stu().map(s=>s.section||'')).filter(Boolean));
+ g.onchange=s.onchange=onchange;add(g,s);
+ return()=>stu().filter(x=>(!g.value||String(x.grade)===g.value)&&(!s.value||String(x.section)===s.value)).sort((a,b)=>name(a).localeCompare(name(b)));
+}
+
+function attendance(){
+ const date=el('input');date.type='date';date.value=today();add(date);
+ const list=el('div'),pick=classPicker(()=>draw());
+ const words={P:'Present',A:'Absent',L:'Late',E:'Excused'};
+ const setAll=async()=>{await sync();const d=data(),day=d.att[date.value]||={};pick().forEach(s=>day[s.username]||='P');put(d);draw()};
+ const rolls=el('input');rolls.placeholder='Absent roll numbers: 3, 7, 12';
+ add(rolls,btn('Save absent, others present',async()=>{await sync();const all=pick();if(new Set(all.map(s=>s.grade+'|'+s.section)).size!==1)return alert('Choose one grade and one section first.');
+  const want=rolls.value.split(/[\s,]+/).filter(Boolean).map(Number),have=all.map(s=>Number(s.roll)),bad=want.filter(n=>!have.includes(n));
+  if(bad.length)return alert('No student with roll number: '+bad.join(', '));
+  const d=data(),day=d.att[date.value]||={};all.forEach(s=>day[s.username]=want.includes(Number(s.roll))?'A':'P');put(d);rolls.value='';draw()}));
+ add(btn('Mark the rest present',setAll),btn('Download month (CSV)',()=>{
+  const d=data(),m=date.value.slice(0,7),days=Object.keys(d.att).filter(x=>x.startsWith(m));
+  save(`attendance-${m}.csv`,'Username,Name,Grade,Section,Present,Absent,Late,Excused\n'+pick().map(s=>[s.username,name(s),s.grade,s.section,...'PALE'.split('').map(c=>days.filter(x=>d.att[x][s.username]===c).length)].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n'))}),el('p','Tap Present, Absent, Late or Excused beside a name. Changes save automatically.'),list);
+ function draw(){const day=data().att[date.value]||{};list.innerHTML='';
+  const all=pick(),n=c=>all.filter(s=>day[s.username]===c).length;
+  list.append(el('p',`${all.length} students, ${n('P')} present, ${n('A')} absent, ${n('L')} late`));
+  all.forEach(s=>{const c=day[s.username],row=el('div',`<span>${esc(s.roll||'')} ${esc(name(s))}</span><span></span>`,'r '+(c||''));
+   Object.entries(words).forEach(([k,w])=>{const b=btn(w,()=>{const d=data();(d.att[date.value]||={})[s.username]=k;put(d);draw()});if(c===k){b.style.background='#00387a';b.style.color='#fff'}row.lastChild.append(b)});list.append(row)})}
+ date.onchange=draw;draw();sync().then(draw);
+}
+
+function rows(list){
+ const all=res();
+ const out=list.map(s=>{const by={};all.filter(r=>r.username===s.username).forEach(r=>(by[r.subject]||=[]).push(+r.percent||0));
+  const subs=Object.entries(by).map(([k,v])=>[k,Math.round(v.reduce((a,b)=>a+b,0)/v.length)]);
+  const total=subs.reduce((a,x)=>a+x[1],0);return{s,subs,total,avg:subs.length?+(total/subs.length).toFixed(1):null}});
+ out.forEach(r=>{const peers=out.filter(o=>String(o.s.grade)===String(r.s.grade)&&o.s.section===r.s.section&&o.avg!==null);r.of=peers.length;r.rank=r.avg===null?'-':1+peers.filter(o=>o.avg>r.avg).length});
+ return out.sort((a,b)=>(b.avg??-1)-(a.avg??-1));
+}
+function card(r){const w=window.open('');if(!w)return alert('Allow pop-ups to print report cards.');
+ w.document.write(`<title>Report card</title><style>body{font:15px system-ui;padding:24px}td,th{border:1px solid #333;padding:6px 14px}table{border-collapse:collapse;width:100%}</style><img src="${new URL('wolkite.jpeg',location.href)}" width="90" onerror="this.remove()"><h2>Wolkite Secondary School report card</h2><p>${esc(name(r.s))} (${esc(r.s.username)}), Grade ${esc(r.s.grade)} ${esc(r.s.section)}</p><table><tr><th>Subject</th><th>Average %</th></tr>${r.subs.map(x=>`<tr><td>${esc(x[0])}</td><td>${x[1]}</td></tr>`).join('')}</table><p>Total: ${r.total}. Average: ${r.avg??'-'}. Section rank: ${r.rank} of ${r.of}.</p><p>Teacher: ________ Director: ________</p>`);w.document.close();setTimeout(()=>w.print(),500)}
+function ranking(){const t=el('div'),pick=classPicker(()=>draw());add(el('p','Rank is within each section, by average of subject averages from online exam results.'),t);
+ function draw(){t.innerHTML='<table><tr><th>Rank</th><th>Name</th><th>Class</th><th>Average</th><th></th></tr></table>';rows(pick()).forEach(r=>{const tr=el('tr',`<td>${r.rank}</td><td>${esc(name(r.s))}</td><td>${esc(r.s.grade)} ${esc(r.s.section)}</td><td>${r.avg??'-'}</td><td></td>`);tr.lastChild.append(btn('Print card',()=>card(r)));t.firstChild.append(tr)})}draw()}
+
+function analysis(){const m={};res().forEach(r=>(r.questions||[]).forEach((q,i)=>{const k=r.subject+'|'+q.question,x=m[k]||={s:r.subject,q:q.question,n:0,w:0};x.n++;if((r.answers||[])[i]!==q.correct)x.w++}));
+ add(el('p','Hardest questions first.'),el('table','<tr><th>Subject</th><th>Question</th><th>Wrong</th></tr>'+Object.values(m).sort((a,b)=>b.w/b.n-a.w/a.n).map(x=>`<tr><td>${esc(x.s)}</td><td>${esc(x.q)}</td><td>${Math.round(100*x.w/x.n)}% of ${x.n}</td></tr>`).join('')))}
+
+function explain(){const qs=rd('wgss_questions',[]),sel=select('Choose a question',uniq(qs.map(q=>q.question))),t=el('textarea');t.rows=4;
+ sel.onchange=()=>t.value=data().explain[sel.value]||'';sel.style.maxWidth='100%';
+ add(el('p','Students see an explanation after they submit, so add it only when everyone has finished.'),sel,t,btn('Save explanation',()=>{if(!sel.value)return;const d=data();d.explain[sel.value]=t.value.trim();put(d);alert('Saved')}))}
+
+function notices(){const list=el('div'),grades=['9','10','11','12'];
+ const opts=(e,all)=>{e.innerHTML=`<option value="">${all}</option>`+grades.map(g=>`<option value="${g}">Grade ${g}</option>`).join('');return e};
+ if(isAdmin){const to=opts(el('select'),'For all grades'),t=el('textarea');t.placeholder='Notice or timetable, for example: Monday, Maths exam, 8:30';
+  add(to,t,btn('Post notice',()=>{if(!t.value.trim())return;const d=data();d.notices.unshift({d:today(),g:to.value,t:t.value.trim()});put(d);t.value='';draw()}),el('hr'))}
+ const f=opts(el('select'),'Browse all notices');f.onchange=()=>draw();add(f,list);
+ function draw(){list.innerHTML='';data().notices.forEach((n,i)=>{if(f.value&&n.g&&n.g!==f.value)return;
+   const p=el('p',`<b>${n.g?'Grade '+esc(n.g):'All grades'}, ${esc(n.d)}</b><br>${esc(n.t).replace(/\n/g,'<br>')}<br>`);
+   if(isAdmin)p.append(btn('Delete',()=>{if(!confirm('Delete this notice?'))return;const d=data();d.notices.splice(i,1);put(d);draw()}));list.append(p)});
+  if(!list.children.length)list.innerHTML='<p>No notices for this choice.</p>'}draw()}
+
+function promote(){const g=select('Grade to promote',['9','10','11']);add(el('p','Moves every student in one grade up a grade. Promote 11 first, then 10, then 9. Download a school file first.'),g,btn('Promote',()=>{
+ if(!g.value)return;const all=stu(),hit=all.filter(s=>String(s.grade).replace(/\D/g,'')===g.value);
+ if(!confirm(`Promote ${hit.length} students from Grade ${g.value}?`))return;
+ hit.forEach(s=>s.grade=typeof s.grade==='number'?s.grade+1:String(s.grade).replace(g.value,+g.value+1));
+ localStorage.setItem('wgss_students',JSON.stringify(all));location.reload()}))}
+
+function files(){const f=el('input');f.type='file';f.accept='.json';
+ f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(!x.att||!x.notices)throw 0;put(x);alert('School file loaded')}catch(e){alert('That is not a school file.')}};
+ if(isAdmin)add(btn('Download school file',()=>save('school-file.json',JSON.stringify(data()))));
+ add(el('p','Load a school file to copy notices, attendance and explanations to this device:'),f)}
+
+function mine(){const u=el('input'),p=el('input'),out=el('div');u.placeholder='Student username';p.placeholder='Password';p.type='password';
+ add(el('p','For students and parents.'),u,p,btn('Show record',async()=>{window.wgssCreds={u:u.value.trim(),p:p.value};await window.pullExamDataFromCloud(false);await sync();window.wgssCreds=null;const s=stu().find(s=>s.username===u.value.trim()&&s.password===p.value);
+  if(!s)return out.innerHTML='<p>Username or password is wrong.</p>';
+  const d=data(),days=Object.values(d.att).map(x=>x[s.username]),n=c=>days.filter(x=>x===c).length;
+  out.innerHTML=`<h3>${esc(name(s))}</h3><p>Attendance: ${n('P')} present, ${n('A')} absent, ${n('L')} late, ${n('E')} excused</p>`;
+  const access=rd('wgss_student_result_access',{});
+  if(localStorage.getItem('wgss_global_result_access')==='false'||localStorage.getItem('wgss_global_result_access')==='disabled'||access[s.username]===false)return out.append(el('p','Results are not released.'));
+  res().filter(r=>r.username===s.username&&r.showInExamPage!==false).forEach(r=>out.append(el('p',`<b>${esc(r.subject)}: ${esc(r.score)}/${esc(r.total)}</b>`+(r.questions||[]).map((q,i)=>d.explain[q.question]?`<br>${esc(q.question)}<br>Your answer: ${esc((r.answers||[])[i]||'-')}. Correct: ${esc(q.correct)}. ${esc(d.explain[q.question])}`:'').join(''))))}),out)}
+
+function staff(){const u=prompt('Admin or teacher username');if(!u)return;const p=prompt('Password');
+ const ok=l=>rd(l,[]).some(a=>a.username===u.trim()&&a.password===p&&a.active!==false);
+ const boss=ok('wgss_admins');if(!boss&&!ok('wgss_teachers'))return alert('Wrong username or password.');
+ isAdmin=true;const t=[['Attendance',attendance],['Ranking and report cards',ranking],['Question analysis',analysis],['Explanations',explain],['Notices and timetable',notices]];
+ if(boss)t.push(['Promote grade',promote],['School file',files]);open(t)}
+
+const b=el('button',ADMIN?'Attendance and tools':'Notices and my record');b.id='xb';
+b.onclick=()=>{if(window.examActiveLock)return alert('Finish your exam first.');ADMIN?staff():open([['Notices',notices],['My record',mine],['Load school file',files]])};
+document.body.append(b);
+sync();addEventListener('online',sync);
+
+if(!ADMIN){const am={'Student Login':'የተማሪ መግቢያ','Username':'የተጠቃሚ ስም','Password':'የይለፍ ቃል','Log Out':'ውጣ','Previous':'ቀዳሚ','Next':'ቀጣይ','Submit Exam':'ፈተናውን አስገባ'};
+ let on=false;const l=btn('አማርኛ',()=>{on=!on;const map=on?am:Object.fromEntries(Object.entries(am).map(([a,c])=>[c,a]));
+  const w=document.createTreeWalker(document.body,4);let n;while(n=w.nextNode()){const k=n.nodeValue.trim();if(map[k])n.nodeValue=n.nodeValue.replace(k,map[k])}l.textContent=on?'English':'አማርኛ'});
+ l.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99998;padding:10px';document.body.append(l)}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+<script>
+(()=>{
+let device=localStorage.getItem('wgss_dev');
+if(!device){device=Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem('wgss_dev',device)}
+let auth=null,sent='',lost=false;
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const stamp=x=>x?.lastSavedAt||0;
+const work=()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('wgss_exam_state_'+auth.u+'_')||k.startsWith('wgss_ws_draft_'+auth.u+'_')).map(k=>[k,read(k)]));
+const call=async o=>(await window.wgssGuard.send(getExamCloudUrl(),Object.assign({action:'session',auth,device},o))).json();
+const message=t=>{const e=document.getElementById('loginError');if(e){e.style.color='red';e.textContent=t}};
+
+const login=window.authenticateStudentWithCameraPhoto;
+window.authenticateStudentWithCameraPhoto=async()=>{
+ const name=document.getElementById('loginUser')?.value.trim();
+ const saved=(read('wgss_offline_users')||{})[name];
+ if(saved){const list=read('wgss_students')||[];if(!list.some(x=>x.username===name))localStorage.setItem('wgss_students',JSON.stringify(list.concat(saved)))}
+ const stu=await login();if(!stu)return null;
+ auth=window.wgssGuard.student();lost=false;
+ try{if(!navigator.onLine)throw 0;const r=await call({claim:true});
+  if(r.error==='busy'){message('This account is open on another device. Log out there, or wait 2 minutes.');auth=null;return null}
+  if(!r.ok){message(r.error==='nodata'?'The school cloud has no student list yet. Admin: enter the staff key and press Push → Gmail.':r.error==='auth'?'The school cloud has no student with this username and password, or the account is inactive. Admin: press Push → Gmail, then try again.':/Unknown POST action/.test(r.error)?'The cloud script is old. Admin: deploy a New version of Code.gs.':'Cloud error: '+r.error);auth=null;return null}
+  Object.entries(r.progress||{}).forEach(([k,v])=>{if(stamp(v)>stamp(read(k)))localStorage.setItem(k,JSON.stringify(v))});
+  const users=read('wgss_offline_users')||{};users[stu.username]=stu;localStorage.setItem('wgss_offline_users',JSON.stringify(users));
+  return stu;
+ }catch(e){
+  // no internet: login() has already checked the password against the data stored on this device
+  message('Offline. Using the data stored on this device. Your work will be sent later.');return stu}
+};
+
+async function beat(){if(!auth||lost)return;
+ try{const all=work(),text=JSON.stringify(all);
+  const r=await call(text===sent?{}:{progress:all});
+  if(r.ok)sent=text;
+  else if(r.error==='busy'){lost=true;auth=null;alert('Your account is now open on another device.');window.allowUnload=true;location.reload()}
+ }catch(e){}}
+setInterval(beat,20000);
+
+const logout=window.studentLogoutSaveProgress;
+window.studentLogoutSaveProgress=async()=>{
+ if(auth){saveCurrentAnswer();saveExamState('logout');await beat();try{await call({action:'release'})}catch(e){}}
+ logout();
+};
+
+const draftKey=()=>'wgss_ws_draft_'+wsCurrentStudent.username+'_'+wsSelectedWorksheet.id;
+const keep=window.saveCurrentWsAnswer;
+window.saveCurrentWsAnswer=()=>{keep();if(wsCurrentStudent&&wsSelectedWorksheet)localStorage.setItem(draftKey(),JSON.stringify({answers:wsStudentAnswers,checked:wsCheckedFlags,index:wsCurrentIndex,lastSavedAt:Date.now()}))};
+const openWs=window.openWorksheetWorkspace;
+window.openWorksheetWorkspace=id=>{openWs(id);if(!wsCurrentStudent||!wsSelectedWorksheet)return;const d=read(draftKey());
+ if(d&&!d.done){wsStudentAnswers=d.answers;wsCheckedFlags=d.checked;wsCurrentIndex=d.index;renderSingleWsQuestion()}};
+const submitWs=window.submitWorksheetAnswers;
+window.submitWorksheetAnswers=e=>{const k=wsCurrentStudent&&draftKey();submitWs(e);if(k)localStorage.setItem(k,JSON.stringify({done:true,lastSavedAt:Date.now()}));beat()};
+setInterval(()=>{const v=document.getElementById('wsWorkspaceView');if(auth&&v&&!v.classList.contains('hidden'))window.saveCurrentWsAnswer()},5000);
+})();</script>
+<style id="wgss-guard-css">
+#wgMark{position:fixed;inset:0;z-index:99997;pointer-events:none;display:none;flex-wrap:wrap;align-content:space-around;justify-content:space-around;overflow:hidden}
+#wgMark span{transform:rotate(-28deg);font:700 14px system-ui;color:rgba(120,0,0,.17);padding:34px 12px;white-space:nowrap}
+.wg-guard #wgMark{display:flex}
+.wg-guard #examSection,.wg-guard #worksheetHubSection{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wg-guard.wg-hide #examSection,.wg-guard.wg-hide #worksheetHubSection,.wg-guard.wg-hide #flagPanel{filter:blur(22px)}
+@media print{.wg-guard body{display:none!important}}
+</style>
+<script id="wgss-guard-js">
+(()=>{
+const root=document.documentElement,mark=document.createElement('div');mark.id='wgMark';document.body.append(mark);
+let until=0,away=false;
+const shown=id=>{const e=document.getElementById(id);return e&&!e.classList.contains('hidden')};
+const allowed=(key,item)=>{try{return !!JSON.parse(localStorage.getItem(key)||'[]').find(x=>x.id===item.id)?.allowShots}catch(e){return false}};
+function guarded(){
+ if(shown('examSection'))return !(activeSchedule&&allowed('wgss_exam_schedules',activeSchedule));
+ if(shown('worksheetHubSection')&&shown('wsWorkspaceView'))return !(wsSelectedWorksheet&&allowed('wgss_worksheets',wsSelectedWorksheet));
+ return false}
+function update(){
+ const on=guarded();root.classList.toggle('wg-guard',on);root.classList.toggle('wg-hide',on&&(away||Date.now()<until));
+ if(!on)return;
+ const who=(shown('examSection')?document.getElementById('profileInfo'):document.getElementById('wsStudentMeta'))?.textContent.trim()||'WGSS';
+ const text=who.slice(0,60)+' • '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ if(mark.dataset.t!==text){mark.dataset.t=text;mark.replaceChildren(...Array.from({length:24},()=>Object.assign(document.createElement('span'),{textContent:text})))}}
+addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement?.tagName!=='IFRAME'){away=true;update()}},0)});
+addEventListener('focus',()=>{away=false;update()});
+document.addEventListener('visibilitychange',()=>{away=document.hidden;update()});
+addEventListener('pointerdown',()=>{away=false;update()},true);
+const key=e=>{if(!guarded())return;const k=(e.key||'').toLowerCase();
+ if(k==='printscreen'||(e.metaKey&&e.shiftKey)||((e.ctrlKey||e.metaKey)&&(k==='p'||k==='s'))){e.preventDefault();until=Date.now()+4000;update();if(k==='printscreen')navigator.clipboard?.writeText('').catch(()=>{})}};
+addEventListener('keydown',key,true);addEventListener('keyup',key,true);
+['copy','cut','contextmenu','dragstart'].forEach(t=>document.addEventListener(t,e=>{if(guarded())e.preventDefault()},true));
+setInterval(update,500);
+})();
+</script>
+<div id="wgOffline" style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99996;font:600 12px system-ui;padding:4px 10px;border-radius:0 0 8px 8px;background:#e2e8f0;color:#0f172a;text-align:center;max-width:92vw;pointer-events:none"></div>
+<script id="wgss-offline-status">
+(()=>{
+const box=document.getElementById('wgOffline'),get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let saved=false;
+navigator.storage?.persist?.().catch(()=>{});
+async function update(){
+ try{saved=!!(window.caches&&await caches.match('exam.html',{ignoreSearch:true}))}catch(e){}
+ const u=document.getElementById('loginUser')?.value.trim(),known=!!(u&&get('wgss_offline_users',{})[u]),login=!document.getElementById('loginSection').classList.contains('hidden');
+ let t=navigator.onLine?'Online':'Offline: your work is kept on this device';
+ if(login&&u)t+=saved&&known?' • Ready for offline use':' • Not ready offline: sign in once with internet'+(saved?'':', then reload');
+ const waiting=get('wgss_outbox',[]).length;
+ if(waiting)t+=' • '+waiting+' waiting to send. Keep or reopen this page with internet';
+ box.textContent=t}
+addEventListener('online',update);addEventListener('offline',update);setInterval(update,2000);update();
+})();
+</script>
+<script id="wgss-no-questions">
+(()=>{const start=window.startExam;
+window.startExam=function(){
+ const sc=activeSchedule,stu=currentStudent;
+ if(!(savedState&&savedState.questions&&savedState.questions.length)){
+  const bySubject=questions.filter(q=>String(q.grade)===String(sc.grade)&&q.subject===sc.subject);
+  const set=String(sc.testSet||'ALL').toUpperCase(),bySet=bySubject.filter(q=>set==='ALL'||String(q.testSet||'ALL').toUpperCase()===set);
+  const group=stu.group||'ALL',ready=bySet.filter(q=>inQuestionSection(q,stu)).filter(q=>(q.group||'ALL')==='ALL'||(group!=='ALL'&&q.group===group));
+  if(!ready.length){
+   const why=!bySubject.length?'there are no Grade '+sc.grade+' '+sc.subject+' questions':!bySet.length?'no question has test set "'+sc.testSet+'"':'the questions are for another section or exam group';
+   const err=document.getElementById('loginError');err.style.color='red';err.textContent='This exam has no questions for you: '+why+'. Tell your teacher.';return}
+ }
+ return start.apply(this,arguments)};
+})();
+</script>
+<style id="wgss-exam-look">
+#examSection.container{max-width:1200px;width:96%}
+#examSection #profileBox{display:none!important}body.exam-has-flags #examSection #wgStuCard{grid-area:profile;margin:0}
+#questionsContainer .question-block{padding:26px;margin-bottom:22px;border-width:2px;border-radius:12px;min-height:260px}
+#questionsContainer .question-title{font-size:21px;line-height:1.6;margin-bottom:18px}
+#questionsContainer .options{margin-left:0}
+#questionsContainer .options label{font-size:18px;line-height:1.5;padding:14px 16px;margin-bottom:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#111;cursor:pointer}
+#questionsContainer .options label:has(input:checked){border-color:#1a3d8f;background:#e0e7ff}
+#questionsContainer .options input[type=radio]{transform:scale(1.4);margin-right:12px}
+#questionsContainer .question-img{max-height:420px}
+@media(max-width:600px){#examSection.container{width:98%;padding:8px}#wgStuCard{gap:10px;padding:10px}#wgStuCard img{width:66px;height:82px}#wgStuCard dl{grid-template-columns:1fr 1fr;gap:6px}#wgStuCard dd{font-size:13px}#questionsContainer .question-block{padding:14px}#questionsContainer .question-title{font-size:18px}#questionsContainer .options label{font-size:16px;padding:12px}}
+</style>
+<script id="wgss-student-info">
+(()=>{
+const sec=document.getElementById('examSection'),card=document.createElement('div');card.id='wgStuCard';
+sec.insertBefore(card,document.getElementById('flagPanel'));
+let last='';
+setInterval(()=>{
+ if(sec.classList.contains('hidden')||!currentStudent||!activeSchedule)return;
+ const s=currentStudent,p=document.getElementById('profilePhoto').getAttribute('src')||'';
+ const name=[s.first,s.father,s.grand].filter(Boolean).join(' ');
+ const rows=[['Student ID',s.username],['Grade and section',s.grade+' '+(s.section||'')],['Roll number',s.roll],['Gender',s.gender],['Subject',activeSchedule.subject],['Group',s.group||'ALL'],['Questions',examQuestions.length],['Time allowed',activeSchedule.duration?activeSchedule.duration+' minutes':'']].filter(r=>r[1]!==undefined&&r[1]!=='');
+ const sig=JSON.stringify([name,rows,p]);if(sig===last)return;last=sig;
+ const el=(t,x,c)=>Object.assign(document.createElement(t),{textContent:x??'',className:c||''});
+ const photo=p?Object.assign(el('img','','wg-photo'),{src:p,alt:'Student photo'}):el('div',((s.first||'')[0]||'')+((s.father||'')[0]||''),'wg-photo');
+ const list=document.createElement('dl'),info=el('div','','wg-info');
+ rows.forEach(([a,b])=>{const d=document.createElement('div');d.append(el('dt',a),el('dd',b));list.append(d)});
+ info.append(el('div',name,'wg-name'),list);card.replaceChildren(photo,info)},500);
+})();
+</script>
+<style id="wgss-fit-screen">
+@media(max-height:500px){#examSection>div[style*="overflow:hidden"]{flex-wrap:nowrap!important;margin-bottom:4px!important}#examSection #examHeading{font-size:15px}#examSection #timerBox{font-size:14px;padding:2px 8px!important}#examSection #questionsContainer .question-title{font-size:calc(15px*var(--fit));line-height:1.3;margin-bottom:5px}#examSection #questionsContainer .options{gap:3px}#examSection #questionsContainer .options label{font-size:calc(14px*var(--fit));line-height:1.25;padding:3px 10px}}
+#questionsContainer{--fit:1}
+#questionsContainer .question-block{padding:12px;margin-bottom:8px;min-height:0}
+#questionsContainer .question-title{font-size:calc(18px*var(--fit));line-height:1.4;margin-bottom:8px}
+#questionsContainer .options{display:grid;grid-template-columns:1fr;gap:calc(7px*var(--fit))}
+#questionsContainer .options label{font-size:calc(16px*var(--fit));line-height:1.35;padding:calc(9px*var(--fit)) 12px;margin:0;overflow-wrap:anywhere}
+#questionsContainer .question-img{max-height:28vh;margin:6px auto}
+#questionsContainer .option-img{max-height:14vh}
+#questionsContainer .exam-nav-row{margin-top:0!important}
+@media(max-height:760px){#questionsContainer .options{gap:5px}#questionsContainer .options label{padding:calc(6px*var(--fit)) 12px}#questionsContainer .question-block{padding:8px 12px}}
+/* phones and short screens: question first, student card and flags below */
+@media(max-width:900px),(max-height:540px){
+ #examSection:not(.hidden),body.exam-has-flags #examSection:not(.hidden){display:flex!important;flex-direction:column}
+ #examSection #examForm{order:1}#examSection #flagPanel{order:2}#examSection #wgStuCard{order:3}
+}
+</style>
+<script id="wgss-fit-screen-js">
+(()=>{
+const render=window.renderQuestionPage;
+function fit(){
+ const box=document.getElementById('questionsContainer'),sec=document.getElementById('examSection');
+ if(sec.classList.contains('hidden')||!box.firstElementChild)return;
+ const top=document.getElementById('examHeading').parentElement,head=document.querySelector('header');
+ const fixed=head&&/sticky|fixed/.test(getComputedStyle(head).position)?head.offsetHeight:0;
+ let s=1;box.style.setProperty('--fit',s);
+ /* shrink long questions a little, never below 80% */
+ while(s>.8&&box.getBoundingClientRect().bottom-top.getBoundingClientRect().top>innerHeight-fixed-8){s-=.05;box.style.setProperty('--fit',s)}
+ top.style.scrollMarginTop=fixed+4+'px';top.scrollIntoView({block:'start'});
+}
+window.renderQuestionPage=function(){
+ const r=render.apply(this,arguments);
+ requestAnimationFrame(fit);setTimeout(fit,600);
+ document.querySelectorAll('#questionsContainer img').forEach(i=>i.addEventListener('load',fit));
+ return r};
+addEventListener('resize',fit);
+})();
+</script>
+
+<script id="wgss-timer-right">
+(()=>{
+const card=document.getElementById('wgStuCard'),row=document.createElement('div');
+row.id='wgTopRow';card.before(row);row.append(card,document.getElementById('timerBox'));
+})();
+</script>
+<style>
+#examHub{position:fixed;inset:0;z-index:99990;overflow:auto;padding:24px 16px;background:linear-gradient(160deg,#08205f,#1a5bc4);color:#fff}
+#examHub .in{max-width:760px;margin:auto}#examHub h2{margin:0 0 4px}
+#examHub input{box-sizing:border-box;width:100%;padding:14px;margin:16px 0;border:3px solid #f5b800;border-radius:12px;font-size:17px}
+#examHub .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
+#examHub .card{background:#fff;color:#0b1f4d;border-radius:16px;padding:16px;border-top:6px solid #f5b800}
+#examHub button{width:100%;padding:11px;border:0;border-radius:10px;background:#1a3d8f;color:#fff;font-weight:700;cursor:pointer}
+#examHub button:disabled{background:#9aa5bd;cursor:not-allowed}#examHub .back{width:auto;margin-top:18px;background:transparent;border:1px solid #fff}
+</style>
+<script>
+function chooseExam(stu, matches) {
+    return new Promise(done => {
+        const make = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+        document.getElementById("examHub")?.remove();
+        const hub = make("div"), box = make("div", "", "in"), cards = make("div", "", "cards"), back = make("button", "Back", "back");
+        hub.id = "examHub";
+        const close = v => { hub.remove(); done(v); };
+        matches.forEach(m => {
+            const need = String(m.code || "").trim().toLowerCase();
+            const card = make("div", "", "card"), start = make("button", "Start exam");
+            start.type = "button";
+            card.append(make("h3", m.subject), make("p", `${m.title}, ${m.duration} minutes`), start);
+            start.onclick = () => {
+                if (!need) return close(m);
+                start.remove();
+                const code = make("input"), ok = make("button", "Confirm code"), msg = make("p", "", "msg");
+                code.placeholder = "Enter subject code"; code.autocomplete = "off"; ok.type = "button";
+                const check = () => { if (code.value.trim().toLowerCase() === need) close(m); else msg.textContent = "That code is not correct. Ask your teacher."; };
+                ok.onclick = check; code.onkeydown = ev => { if (ev.key === "Enter") check(); };
+                card.append(code, ok, msg); code.focus();
+            };
+            cards.append(card);
+        });
+        back.type = "button"; back.onclick = () => close(null);
+        box.append(make("h2", `Welcome, ${stu.first} ${stu.father}`), make("div", "Choose an exam to begin."), cards, back);
+        hub.style.top = document.querySelector("header").offsetHeight + "px";
+        hub.append(box); document.body.append(hub);
+    });
+}
+function showMemberNames(value) {
+    const list = JSON.parse(localStorage.getItem("wgss_classmates") || "[]");
+    document.getElementById("grpMemberNames").textContent = value.split(",").map(x => x.trim()).filter(Boolean).map(u => { const s = list.find(x => x.username.toLowerCase() === u.toLowerCase()); return s ? s.name : u + " (not found)"; }).join(", ");
+}
+(() => {
+    const real = window.fetch;
+    window.fetch = async (...args) => {
+        const r = await real(...args);
+        r.clone().json().then(j => { if (j.payload && j.payload.classmates) localStorage.setItem("wgss_classmates", JSON.stringify(j.payload.classmates)); }).catch(() => {});
+        return r;
+    };
+})();
+</script>
+<style id="wgss-student-look">
+html,body{overflow-x:clip!important}
+header{position:sticky!important;top:0;z-index:100!important}
+body.exam-maximized header{min-height:0;padding:6px 14px}
+body.exam-maximized header .school-logo-jpeg{width:50px!important;height:50px!important}
+.school-bg-layer{opacity:1!important;background-image:url("Wolkite School_ A Brighter Future.webp")!important}
+.school-bg-layer::after{background:rgba(6,20,60,.18)!important}
+body:not(.wgss-dark) .container h2,body:not(.wgss-dark) .container h3{background:none!important;color:#0b2a7a!important;-webkit-text-fill-color:#0b2a7a!important}
+body:not(.wgss-dark) .container{color:#101828}
+#examHub{background:linear-gradient(rgba(6,24,80,.72),rgba(6,24,80,.82)),url("Wolkite School_ A Brighter Future.webp") center/cover fixed!important}
+#examHub h2{background:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+#examHub .card h3{margin:0;color:#0b2a7a}
+#examHub .card input{margin:4px 0 8px}
+#examHub .msg{color:#b91c1c;margin:6px 0 0}
+#examSection #examHeading{color:#0b2a7a}
+#questionsContainer .question-block{border-top:6px solid #f4c430!important;background:#fff!important;color:#101828}
+#questionsContainer .question-title{color:#0b1f4d}
+#questionsContainer .options label:hover{border-color:#2563eb;background:#eff6ff}
+#questionsContainer .options label:has(input:checked){border:2px solid #1d4ed8;background:#dbeafe;font-weight:600}
+body.wgss-dark #questionsContainer .question-block{background:#111c33!important}
+body.wgss-dark #questionsContainer .question-title,body.wgss-dark #examSection #examHeading{color:#f8fafc}
+body.wgss-dark #wsActiveInstructions,body.wgss-dark #wsActiveAttachments,body.wgss-dark #wsSingleSolutionBox,body.wgss-dark #wsSolutionsReviewBox,body.wgss-dark #reentryRequestBox,body.wgss-dark .resume-note,body.wgss-dark #lockBanner,body.wgss-dark .unanswered{color:#101828}
+.flag-btn.unanswered,.flag-btn.flagged{color:#101828!important}
+#questionsContainer .question-title button{background:#e5e7eb!important;color:#101828!important}
+#questionsContainer .question-title button[style*="250, 204, 21"],#questionsContainer .question-title button[style*="#facc15"]{background:#facc15!important}
+body.wgss-dark #wsStudentMeta,body.wgss-dark #grpStudentMeta,body.wgss-dark #resStudentMeta,body.wgss-dark #wsActiveMeta{color:#e2e8f0!important}
+</style>
+<style id="wgss-student-panel">
+body:has(#examSection:not(.hidden)) .school-bg-layer{display:none}
+body:has(#examSection:not(.hidden)){background:#eef2f7!important}
+body.wgss-dark:has(#examSection:not(.hidden)){background:#070b14!important}
+body:has(#examSection:not(.hidden)) header{background:#0b2a7a!important}
+#examSection.container{padding:12px 16px;align-content:start;row-gap:8px!important}
+#examSection>div[style*="clear:both"]{display:none}
+#examSection #lockBanner{padding:5px 10px;margin:0}
+#examSection #examHeading{font-size:20px}
+#wgTopRow{display:flex;gap:10px;align-items:stretch;margin:0}
+body.exam-has-flags #examSection #wgTopRow{grid-area:profile}
+#wgStuCard{flex:1;min-width:0;display:flex;gap:14px;align-items:center;background:#fff;color:#101828;border:1px solid #cbd5e1;border-top:4px solid #0b2a7a;border-radius:8px;padding:10px 12px}
+#wgStuCard .wg-photo{width:96px;height:116px;flex:none;object-fit:cover;border-radius:6px;border:2px solid #0b2a7a;background:#e0e7ff;color:#0b2a7a;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700}
+#wgStuCard .wg-info{flex:1;min-width:0}
+#wgStuCard .wg-name{font-size:19px;font-weight:800;color:#0b2a7a;border-bottom:1px solid #e2e8f0;padding-bottom:5px;margin-bottom:6px;overflow-wrap:anywhere}
+#wgStuCard dl{display:grid;grid-template-columns:repeat(4,minmax(0,max-content));justify-content:start;gap:6px 28px;margin:0}
+#wgStuCard dt{font-size:11px;color:#64748b}
+#wgStuCard dd{margin:0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
+#examSection #wgTopRow #timerBox{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:24px;padding:8px 14px!important}
+@media(max-width:900px),(max-height:540px){
+ #wgTopRow{display:contents}
+ #examSection #wgTopRow #timerBox{align-self:flex-end;font-size:17px;padding:4px 10px!important;margin:4px 0}
+ #wgStuCard{margin:6px 0;gap:10px;padding:8px}
+ #wgStuCard .wg-photo{width:70px;height:84px;font-size:22px}
+ #wgStuCard .wg-name{font-size:15px}
+ #wgStuCard dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+ #wgStuCard dd{font-size:12px}
+ #examSection #wgStuCard{order:0!important}
+}
+</style>
+</body>
+</html>
